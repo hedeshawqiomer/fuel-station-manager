@@ -1,8 +1,7 @@
 import React, { useEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { Toaster } from "sonner";
-import { setInitialData } from "./store/dataSlice";
-import { updateUserInfo } from "./store/authSlice"; // <--- IMPORT THIS
+
 
 import FilterSidebar from "./Components/FilterSidebar";
 import Header from "./Components/Header";
@@ -45,30 +44,8 @@ export default function App() {
   // --- 🔌 LOAD DATA FROM DATABASE ---
   useEffect(() => {
     const loadDB = async () => {
-      if (window.api) {
-        try {
-          // 1. Get ALL data from the JSON file
-          const dbData = await window.api.loadInitialData();
-
-          if (dbData) {
-            // 2. Send Transactions/Customers to Data Slice
-            dispatch(
-              setInitialData({
-                transactions: dbData.transactions || [],
-                customers: dbData.customers || [],
-                prices: dbData.prices || [],
-              }),
-            );
-
-            // 3. 👇 Send Business Info to Auth Slice (THE FIX) 👇
-            if (dbData.businessInfo) {
-              dispatch(updateUserInfo(dbData.businessInfo));
-            }
-          }
-        } catch (error) {
-          console.error("❌ Failed to load data:", error);
-        }
-      }
+      // TODO: Fetch data from web backend API
+      // console.log("Loading data from backend...");
     };
     loadDB();
   }, [dispatch]);
@@ -80,7 +57,7 @@ export default function App() {
       className="flex h-screen overflow-hidden bg-background text-text-main"
       dir="rtl"
     >
-      <Toaster position="top-center" richColors theme="system" />
+      <Toaster position="top-center" richColors theme="system" style={{ zIndex: 99999 }} />
       {isSidebarOpen && (
         <div
           className="fixed inset-0 bg-black/60 z-40 lg:hidden backdrop-blur-sm"

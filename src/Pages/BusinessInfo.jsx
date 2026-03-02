@@ -13,46 +13,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-// --- Helper: Safely Render Icons ---
-const DynamicIcon = ({ icon: Icon, size, className }) => {
-  if (!Icon) return null;
-  return <Icon size={size} className={className} />;
-};
-
-// --- Sub-components ---
-// --- Sub-components ---
-const InfoItem = ({ icon, label, value }) => (
-  <div className="flex items-center gap-4 p-4 rounded-xl bg-surface-hover border border-border group hover:border-primary/30 transition-all duration-200">
-    <div className="w-10 h-10 rounded-full bg-surface-active flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-black transition-colors shrink-0 shadow-sm">
-      <DynamicIcon icon={icon} size={20} />
-    </div>
-    <div>
-      <p className="text-xs text-text-muted font-bold mb-0.5 uppercase tracking-wide">
-        {label}
-      </p>
-      <p className="font-medium text-sm text-text-main">
-        {value || (
-          <span className="text-text-muted italic text-xs">دیاری نەکراوە</span>
-        )}
-      </p>
-    </div>
-  </div>
-);
-
-const InputField = ({ icon, label, className, ...props }) => (
-  <div className={`space-y-1.5 ${className}`}>
-    <label className="text-xs font-bold text-text-muted">{label}</label>
-    <div className="relative group">
-      <div className="absolute right-3 top-3.5 text-text-muted group-focus-within:text-primary transition-colors pointer-events-none">
-        <DynamicIcon icon={icon} size={18} />
-      </div>
-      <input
-        className="w-full py-3 pr-10 pl-4 bg-surface border border-border rounded-lg text-text-main focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none transition-all placeholder:text-text-muted"
-        {...props}
-      />
-    </div>
-  </div>
-);
+import { InfoItem } from "../Components/ui/InfoItem";
+import { InputField } from "../Components/ui/InputField";
 
 // --- Main Component ---
 export default function BusinessInfo() {
@@ -81,18 +43,7 @@ export default function BusinessInfo() {
       return toast.error("ناوی خاوەن کار پێویستە!");
     }
 
-    // 1. SAVE TO DATABASE (Backend)
-    if (window.api) {
-      console.log("💾 Saving Business Info...");
-      try {
-        await window.api.updateBusinessInfo(formData);
-      } catch (err) {
-        console.error("Failed to save info:", err);
-        return toast.error("هەڵە لە پاشەکەوتکردن");
-      }
-    }
-
-    // 2. UPDATE REDUX (Frontend)
+    // UPDATE REDUX (Frontend)
     dispatch(updateUserInfo(formData));
 
     toast.success("زانیارییەکان بە سەرکەوتوویی نوێکرانەوە");
