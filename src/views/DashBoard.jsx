@@ -10,7 +10,8 @@ import {
   ChevronRight,
   ArrowUpRight,
   DollarSign,
-  Wallet,
+  PieChart,
+  Percent,
   BookOpen,
 } from "lucide-react";
 
@@ -51,10 +52,12 @@ const Dashboard = () => {
 
   const dailyTransactions = useMemo(() => {
     return transactions.filter((t) => {
+      // SAAS FIX: Try unix timestamp first, fallback to date string
+      if (t.dateUnix) {
+        return isSameDay(new Date(Number(t.dateUnix)), selectedDate);
+      }
       if (!t.date) return false;
       const parts = t.date.split("/");
-      if (parts.length !== 3) return false;
-      // Convert DD/MM/YYYY to JS Date
       const txDate = new Date(
         parseInt(parts[2]),
         parseInt(parts[1]) - 1,
@@ -64,30 +67,52 @@ const Dashboard = () => {
     });
   }, [selectedDate, transactions]);
 
-  // --- STATS CALCULATION ---
-  const { dailyTotalMoney, dailyTotalPaid, dailyTotalDebt, fuelStats } =
-    useMemo(() => {
-      const stats = {
-        dailyTotalMoney: 0,
-        dailyTotalPaid: 0,
-        dailyTotalDebt: 0,
-        fuelStats: {},
-      };
+  // --- SAAS OPTIMIZED STATS CALCULATION ---
+  const {
+    dailyTotalMoney,
+    dailyTotalPaid,
+    dailyTotalDebt,
+    dailyTotalProfit,
+    fuelStats,
+  } = useMemo(() => {
+    const stats = {
+      dailyTotalMoney: 0,
+      dailyTotalPaid: 0,
+      dailyTotalDebt: 0,
+      dailyTotalProfit: 0,
+      fuelStats: {},
+    };
 
-      dailyTransactions.forEach((t) => {
-        stats.dailyTotalMoney += Number(t.total) || 0;
-        stats.dailyTotalPaid += Number(t.paid) || 0;
+    dailyTransactions.forEach((t) => {
+      // Support both legacy (total) and SaaS (totalAmount) fields
+      const total = Number(t.totalAmount || t.total || 0);
+      const paid = Number(t.paidAmount || t.paid || 0);
+      const qty = Number(t.quantity || t.qty || 0);
+      const cost = Number(t.unitCost || 0) * qty;
 
-        const key = `${t.fuel}_${t.unit}`;
-        if (!stats.fuelStats[key]) {
-          stats.fuelStats[key] = { name: t.fuel, unit: t.unit, qty: 0 };
-        }
-        stats.fuelStats[key].qty += Number(t.qty) || 0;
-      });
+      stats.dailyTotalMoney += total;
+      stats.dailyTotalPaid += paid;
+      stats.dailyTotalProfit += total - cost;
 
-      stats.dailyTotalDebt = stats.dailyTotalMoney - stats.dailyTotalPaid;
-      return stats;
-    }, [dailyTransactions]);
+      // Support both legacy (fuel) and SaaS (fuelProduct.fuelType) names
+      const fuelName = t.fuel || t.fuelProduct?.fuelType || "Unknown";
+      const unitName = t.unit || "لیتر";
+      const key = `${fuelName}_${unitName}`;
+
+      if (!stats.fuelStats[key]) {
+        stats.fuelStats[key] = { name: fuelName, unit: unitName, qty: 0 };
+      }
+      stats.fuelStats[key].qty += qty;
+    });
+
+    stats.dailyTotalDebt = stats.dailyTotalMoney - stats.dailyTotalPaid;
+    return stats;
+  }, [dailyTransactions]);
+
+  const profitMarginPercent =
+    dailyTotalMoney > 0
+      ? ((dailyTotalProfit / dailyTotalMoney) * 100).toFixed(1)
+      : 0;
 
   const isToday = isSameDay(selectedDate, new Date());
 
@@ -98,13 +123,13 @@ const Dashboard = () => {
 
   return (
     <div className="p-6">
-      <div className="flex flex-col md:flex-row justify-between items-center md:items-center mb-8 gap-4">
+      <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
         <div>
           <h1 className="text-2xl font-bold text-text-main flex items-center gap-2">
             <ArrowUpRight className="text-primary" /> پوختەی داشبۆرد
           </h1>
           <p className="text-text-muted text-sm mt-1">
-            کورتەیەک لە چالاکییەکانی بازرگانی.
+            کورتەیەک لە چالاکییەکانی بازرگانی ئەمڕۆ.
           </p>
         </div>
 
@@ -120,7 +145,7 @@ const Dashboard = () => {
             />
             <button
               onClick={handleNextDay}
-              className="p-2 hover:bg-surface-active text-text-muted hover:text-text-main rounded-lg transition-colors"
+              className="p-2 hover:bg-surface-active text-text-muted rounded-lg"
             >
               <ChevronRight size={20} />
             </button>
@@ -138,18 +163,10 @@ const Dashboard = () => {
             </div>
             <button
               onClick={handlePrevDay}
-              className="p-2 hover:bg-surface-active text-text-muted hover:text-text-main rounded-lg transition-colors"
+              className="p-2 hover:bg-surface-active text-text-muted rounded-lg"
             >
               <ChevronLeft size={20} />
             </button>
-            {!isToday && (
-              <button
-                onClick={() => setSelectedDate(new Date())}
-                className="mr-2 text-[10px] bg-primary/10 text-primary px-2 py-1 rounded hover:bg-primary/20 border border-primary/20 font-bold"
-              >
-                ئەمڕۆ
-              </button>
-            )}
           </div>
         </div>
       </div>
@@ -163,11 +180,18 @@ const Dashboard = () => {
           color="text-primary"
         />
         <StatCard
-          title="پارەی وەرگیراو"
-          value={dailyTotalPaid}
+          title="قازانجی گشتی"
+          value={dailyTotalProfit}
           suffix="IQD"
-          icon={Wallet}
+          icon={PieChart}
           color="text-emerald-500"
+        />
+        <StatCard
+          title="ڕێژەی قازانج"
+          value={profitMarginPercent}
+          suffix="%"
+          icon={Percent}
+          color="text-indigo-400"
         />
         <StatCard
           title="قەرزەکان"
@@ -176,11 +200,10 @@ const Dashboard = () => {
           icon={BookOpen}
           color="text-amber-500"
         />
-
         <FuelStatsCard fuelStats={fuelStats} />
       </div>
 
-      <RecentTransactionsTable 
+      <RecentTransactionsTable
         transactions={dailyTransactions}
         onViewDetails={handleViewDetails}
       />

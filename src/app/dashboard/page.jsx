@@ -38,12 +38,13 @@ export default function SaaSApplicationLayout() {
     const loadDB = async () => {
       try {
         // Fetch massive data graphs in parallel for performance
-        const [salesRes, productsRes, customersRes, authRes] = await Promise.all([
-          fetch("/api/sales"),
-          fetch("/api/products"),
-          fetch("/api/customers"),
-          fetch("/api/auth/me"),
-        ]);
+        const [salesRes, productsRes, customersRes, authRes] =
+          await Promise.all([
+            fetch("/api/sales"),
+            fetch("/api/products"),
+            fetch("/api/customers"),
+            fetch("/api/auth/me"),
+          ]);
 
         if (salesRes.ok && productsRes.ok && customersRes.ok && authRes.ok) {
           const { transactions } = await salesRes.json();
@@ -60,16 +61,16 @@ export default function SaaSApplicationLayout() {
           const mappedTransactions = transactions.map((tx) => {
             const dateObj = new Date(tx.createdAt);
             const legacyDate = `${String(dateObj.getDate()).padStart(2, "0")}/${String(dateObj.getMonth() + 1).padStart(2, "0")}/${dateObj.getFullYear()}`;
-            
+
             // Reconstruct the exact Redux payload the legacy UI requires
             return {
               id: tx.id,
               customerId: tx.customerId,
               customer: tx.customer?.name || "گشتی",
               fuelProductId: tx.fuelProductId,
-              fuel: tx.fuelType || (tx.fuelProduct?.fuelType || "Benzin"),
+              fuel: tx.fuelType || tx.fuelProduct?.fuelType || "Benzin",
               brand: tx.fuelProduct?.brand || "",
-              unit: tx.unit || (tx.fuelProduct?.unit || "لیتر"),
+              unit: tx.unit || tx.fuelProduct?.unit || "لیتر",
               qty: tx.quantity,
               price: tx.unitPrice,
               total: tx.totalAmount,
@@ -86,19 +87,21 @@ export default function SaaSApplicationLayout() {
               time: `${String(dateObj.getHours()).padStart(2, "0")}:${String(dateObj.getMinutes()).padStart(2, "0")}`,
               note: tx.note || "",
               unitCost: tx.unitCost,
-              profit: tx.totalAmount - (tx.unitCost * tx.quantity),
+              profit: tx.totalAmount - tx.unitCost * tx.quantity,
             };
           });
 
           // 2. Map Fuel Products / Pricing
+          // ✅ THE FIX: Map Fuel Products and include the Inventory Stock
           const mappedPrices = products.map((p) => ({
-            id: p.id, // Keep ID for backend API integration
+            id: p.id,
             product: p.fuelType,
             brand: p.brand,
             unit: p.unit,
-            unitPriceIQD: p.unitPriceIqd,
-            unitCostIQD: p.unitCostIqd,
-            lastModified: new Date(p.updatedAt).toLocaleDateString("en-GB")
+            unitPriceIQD: Number(p.unitPriceIqd), // Use Number() for safety
+            unitCostIQD: Number(p.unitCostIqd), // Use Number() for safety
+            currentStock: Number(p.currentStock || 0), // 👈 THIS WAS THE MISSING LINE!
+            lastModified: new Date(p.updatedAt).toLocaleDateString("en-GB"),
           }));
 
           // 3. Map Customers
@@ -107,22 +110,24 @@ export default function SaaSApplicationLayout() {
             name: c.name,
             phone: c.phone || "",
             // Calculate active remaining debt dynamically
-            balance: c.balanceIqd || 0, 
-            status: "active"
+            balance: c.balanceIqd || 0,
+            status: "active",
           }));
 
           // Inject Cloud Database into the preserved Vite UI Engine
-          dispatch(setInitialData({
-            transactions: mappedTransactions,
-            prices: mappedPrices,
-            customers: mappedCustomers
-          }));
+          dispatch(
+            setInitialData({
+              transactions: mappedTransactions,
+              prices: mappedPrices,
+              customers: mappedCustomers,
+            }),
+          );
         }
       } catch (err) {
         console.error("Failed to load Data API from SaaS Backend", err);
       }
     };
-    
+
     loadDB();
   }, [dispatch]);
 
@@ -136,20 +141,25 @@ export default function SaaSApplicationLayout() {
       className="flex h-screen overflow-hidden bg-background text-text-main"
       dir="rtl"
     >
-      <Toaster position="top-center" richColors theme="system" style={{ zIndex: 99999 }} />
-      
+      <Toaster
+        position="top-center"
+        richColors
+        theme="system"
+        style={{ zIndex: 99999 }}
+      />
+
       {isSidebarOpen && (
         <div
           className="fixed inset-0 bg-black/60 z-40 lg:hidden backdrop-blur-sm"
           onClick={() => dispatch(toggleSidebar())}
         />
       )}
-      
+
       {/* Untouched Original Navigation Structure */}
       <FilterSidebar />
       <div className="flex-1 flex flex-col min-w-0 transition-all duration-300">
         <Header />
-        
+
         {/* Untouched SPA View Engine */}
         <main className="flex-1 overflow-y-auto bg-background custom-scrollbar">
           {currentPage === "dashboard" && <DashboardView />}

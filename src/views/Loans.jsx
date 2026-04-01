@@ -7,6 +7,7 @@ import LoanStatsCards from "../Components/shared/LoanStatsCards";
 import LoanFilterBar from "../Components/shared/LoanFilterBar";
 import LoanGrid from "../Components/shared/LoanGrid";
 import { toast } from "sonner";
+import { normalizePaymentStatus } from "../utils/helper"; // <-- ADD THIS
 
 export default function Loans() {
   const dispatch = useDispatch();
@@ -23,64 +24,80 @@ export default function Loans() {
 
   const hasDateFilter = startDate || endDate;
 
-  // --- HELPER ---
   const normalize = (str) => (str ? str.toString().trim().toLowerCase() : "");
 
-  // --- 1. OPTIMIZED FILTERING ---
+  // --- 1. OPTIMIZED & SAFE FILTERING ---
+  // --- 1. BACKWARDS-COMPATIBLE FILTERING ---
   const filteredLoans = useMemo(() => {
     return transactions.filter((t) => {
-      // Normalize status
-      const s = normalize(t.status || t.Status);
+      // 1. Safe Status Check (Only partial and not_paid)
+      const numPaid = Number(t.paidAmount || t.paid || 0);
+      const numTotal = Number(t.totalAmount || t.total || 0);
+      const safeStatus = normalizePaymentStatus(
+        t.paymentStatus || t.status,
+        numPaid,
+        numTotal,
+      );
 
-      // Allow "not paid", "credit", "partial"
-      const allowedStatus =
-        s === "not paid" || s === "credit" || s === "partial";
-      if (!allowedStatus) return false;
+      if (safeStatus === "full_paid") return false; // Hide fully paid
 
-      // Customer Filter
+      // 2. Customer Filter
       const matchesCustomer =
         filter === "All" || normalize(t.customer) === normalize(filter);
 
-      // Date Range Filter
+      // 3. Timezone-Safe Date Filter
       let matchesDate = true;
       if (startDate || endDate) {
-        const parts = t.date.split("/");
-        const txDate = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
+        let txTime = t.dateUnix ? Number(t.dateUnix) : null;
 
-        if (startDate) {
-          const start = new Date(startDate);
-          start.setHours(0, 0, 0, 0);
-          if (txDate < start) matchesDate = false;
+        if (!txTime && t.date) {
+          const parts = t.date.split("/");
+          txTime = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`).getTime();
         }
-        if (endDate) {
-          const end = new Date(endDate);
-          end.setHours(23, 59, 59, 999);
-          if (txDate > end) matchesDate = false;
+
+        if (txTime) {
+          if (startDate) {
+            const start = new Date(startDate).setHours(0, 0, 0, 0);
+            if (txTime < start) matchesDate = false;
+          }
+          if (endDate) {
+            const end = new Date(endDate).setHours(23, 59, 59, 999);
+            if (txTime > end) matchesDate = false;
+          }
         }
       }
       return matchesCustomer && matchesDate;
     });
   }, [transactions, filter, startDate, endDate]);
 
-  // --- 2. OPTIMIZED MATH ---
+  // --- 2. THE DEBT CALCULATION FIX (Global Debt) ---
   const { totalDebt, totalLoansCount, uniqueDebtors } = useMemo(() => {
-    const debt = filteredLoans.reduce(
-      (acc, curr) => acc + (Number(curr.total) - Number(curr.paid || 0)),
-      0,
-    );
-    const uniqueCount =
-      filter === "All"
-        ? new Set(filteredLoans.map((l) => normalize(l.customer))).size
-        : filteredLoans.length > 0
-          ? 1
-          : 0;
+    // CRITICAL FIX: Debt is a running total. It should NOT be reduced by the Date Filter.
+    // We calculate debt across ALL time for the currently selected customer(s).
+    let relevantTransactions = transactions;
+
+    if (filter !== "All") {
+      relevantTransactions = transactions.filter(
+        (t) => normalize(t.customer) === normalize(filter),
+      );
+    }
+
+    // Sum the true debt across the entire database history
+    const trueGlobalDebt = relevantTransactions.reduce((acc, curr) => {
+      const total = Number(curr.totalAmount || curr.total || 0);
+      const paid = Number(curr.paidAmount || curr.paid || 0);
+      return acc + (total - paid);
+    }, 0);
+
+    const uniqueCount = new Set(filteredLoans.map((l) => normalize(l.customer)))
+      .size;
 
     return {
-      totalDebt: debt,
+      totalDebt: trueGlobalDebt,
       totalLoansCount: filteredLoans.length,
       uniqueDebtors: uniqueCount,
     };
-  }, [filteredLoans, filter]);
+  }, [transactions, filteredLoans, filter]);
 
   const handleSaveNewLoan = async (tx) => {
     try {
@@ -104,7 +121,7 @@ export default function Loans() {
       }
 
       const { sale } = await res.json();
-      tx.id = sale.id; // Sync the frontend Redux state with the true Cloud ID
+      tx.id = sale.id;
 
       dispatch(addTransaction(tx));
       toast.success("قەرزەکە بەتەواوی لە کلاود پاشەکەوتکرا کۆگاش کەمکرایەوە!");
@@ -126,7 +143,7 @@ export default function Loans() {
       });
 
       if (!res.ok) throw new Error("API failed");
-      
+
       dispatch(updateTransaction(updatedTx));
       toast.success("پارەدانی قەرزەکە بە سەرکەوتوویی لە کلاود نوێکرایەوە");
     } catch {
@@ -136,7 +153,6 @@ export default function Loans() {
 
   return (
     <div className="p-6 space-y-6">
-      {/* Header & Filter */}
       <LoanFilterBar
         filter={filter}
         startDate={startDate}
@@ -145,14 +161,12 @@ export default function Loans() {
         setEndDate={setEndDate}
       />
 
-      {/* Stats Cards */}
       <LoanStatsCards
         uniqueDebtors={uniqueDebtors}
         totalLoansCount={totalLoansCount}
         totalDebt={totalDebt}
       />
 
-      {/* Loans Grid */}
       <LoanGrid
         filteredLoans={filteredLoans}
         hasDateFilter={hasDateFilter}
@@ -167,7 +181,7 @@ export default function Loans() {
           isOpen={isAddModalOpen}
           onClose={() => setIsAddModalOpen(false)}
           onSave={handleSaveNewLoan}
-          defaultStatus="Not Paid"
+          defaultStatus="not_paid"
           defaultCustomer={filter === "All" ? "" : filter}
           prices={prices}
         />

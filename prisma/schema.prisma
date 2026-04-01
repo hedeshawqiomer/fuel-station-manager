@@ -132,6 +132,8 @@ model Customer {
   notes        String?
   creditLimit  Decimal  @db.Decimal(15,2) @default(0) // 0 means no credit limit
 
+  isArchived   Boolean  @default(false)
+
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

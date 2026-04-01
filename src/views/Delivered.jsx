@@ -9,6 +9,7 @@ import { Receipt } from "../Components/Receipt";
 import DeliveredFilterBar from "../Components/shared/DeliveredFilterBar";
 import DeliveredStats from "../Components/shared/DeliveredStats";
 import DeliveredGrid from "../Components/shared/DeliveredGrid";
+import { normalizePaymentStatus } from "../utils/helper"; // <-- ADD THIS
 
 export default function Delivered() {
   const dispatch = useDispatch();
@@ -48,25 +49,45 @@ export default function Delivered() {
     setIsDetailsOpen(true);
   };
 
+  // --- 1. OPTIMIZED & SAFE FILTERING ---
+  // --- 1. BACKWARDS-COMPATIBLE FILTERING ---
   const filtered = useMemo(() => {
     return transactions.filter((t) => {
+      // 1. Safe Status Check (Understands both old and new data)
+      const numPaid = Number(t.paidAmount || t.paid || 0);
+      const numTotal = Number(t.totalAmount || t.total || 0);
+      const safeStatus = normalizePaymentStatus(
+        t.paymentStatus || t.status,
+        numPaid,
+        numTotal,
+      );
+
+      if (safeStatus !== "full_paid") return false;
+
+      // 2. Customer Filter
       const matchesCustomer =
         filter === "All" || normalize(t.customer) === normalize(filter);
 
+      // 3. Timezone-Safe Date Filter (Handles both old DD/MM/YYYY and new Unix)
       let matchesDate = true;
       if (startDate || endDate) {
-        const parts = t.date.split("/"); // [dd, mm, yyyy]
-        const txDate = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
+        let txTime = t.dateUnix ? Number(t.dateUnix) : null;
 
-        if (startDate) {
-          const start = new Date(startDate);
-          start.setHours(0, 0, 0, 0);
-          if (txDate < start) matchesDate = false;
+        // If it's old data without dateUnix, parse the old string
+        if (!txTime && t.date) {
+          const parts = t.date.split("/"); // [dd, mm, yyyy]
+          txTime = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`).getTime();
         }
-        if (endDate) {
-          const end = new Date(endDate);
-          end.setHours(23, 59, 59, 999);
-          if (txDate > end) matchesDate = false;
+
+        if (txTime) {
+          if (startDate) {
+            const start = new Date(startDate).setHours(0, 0, 0, 0);
+            if (txTime < start) matchesDate = false;
+          }
+          if (endDate) {
+            const end = new Date(endDate).setHours(23, 59, 59, 999);
+            if (txTime > end) matchesDate = false;
+          }
         }
       }
       return matchesCustomer && matchesDate;
@@ -74,12 +95,19 @@ export default function Delivered() {
   }, [transactions, filter, startDate, endDate]);
 
   const { totalAmount, totalPaid, totalRemaining } = useMemo(() => {
-    const amount = filtered.reduce((a, b) => a + Number(b.total), 0);
-    const paid = filtered.reduce((a, b) => a + Number(b.paid), 0);
+    // We use the fallback to t.total or t.totalAmount depending on your payload
+    const amount = filtered.reduce(
+      (a, b) => a + Number(b.totalAmount || b.total || 0),
+      0,
+    );
+    const paid = filtered.reduce(
+      (a, b) => a + Number(b.paidAmount || b.paid || 0),
+      0,
+    );
     return {
       totalAmount: amount,
       totalPaid: paid,
-      totalRemaining: amount - paid,
+      totalRemaining: amount - paid, // Should always be 0 here since it's full_paid
     };
   }, [filtered]);
 
@@ -105,7 +133,7 @@ export default function Delivered() {
       }
 
       const { sale } = await res.json();
-      tx.id = sale.id; // Map native Next.js generated ID back to Redux state
+      tx.id = sale.id;
 
       dispatch(addTransaction(tx));
       toast.success("فرۆشتنەکە لە سێرڤەری کلاود پاشەکەوتکرا کۆگاش کەمکرایەوە");
@@ -116,7 +144,6 @@ export default function Delivered() {
 
   return (
     <div className="p-6">
-      {/* HIDDEN RECEIPT COMPONENT FOR PRINTING */}
       <div style={{ position: "absolute", top: "-10000px", left: "-10000px" }}>
         <div id="printable-receipt">
           <Receipt transaction={printTx} businessInfo={businessInfo} />
@@ -160,7 +187,7 @@ export default function Delivered() {
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
           onSave={handleSaveTransaction}
-          defaultStatus="paid"
+          defaultStatus="full_paid"
           defaultCustomer={filter === "All" ? "" : filter}
           prices={prices}
         />

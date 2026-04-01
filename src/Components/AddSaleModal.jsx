@@ -1,21 +1,16 @@
 import React, { useState, useMemo } from "react";
 import { useSelector } from "react-redux";
-import { X, Calculator, User, Plus } from "lucide-react";
+import { X, Calculator, User, Plus, AlertCircle, Package } from "lucide-react";
 import { toast } from "sonner";
 
-// --- 1. THE FORCE FIELD (This CSS block kills the blue background) ---
 const DarkModeAutofillFix = () => (
   <style>{`
-    /* Target every possible autofill state */
     input:-webkit-autofill,
     input:-webkit-auntofill:hover, 
     input:-webkit-autofill:focus, 
     input:-webkit-autofill:active {
-      /* Mask the blue background with your dark gray color */
       -webkit-box-shadow: 0 0 0 1000px #151515 inset !important;
-      /* Force text to be white */
       -webkit-text-fill-color: white !important;
-      /* Prevent background color transition */
       transition: background-color 5000s ease-in-out 0s;
       caret-color: white !important;
     }
@@ -25,7 +20,7 @@ const DarkModeAutofillFix = () => (
 import { inputBaseClass } from "./ui/inputStyles";
 import { CustomSelect } from "./ui/CustomSelect";
 import { PaymentStatusSelector } from "./shared/PaymentStatusSelector";
-// --- INNER FORM COMPONENT ---
+
 const AddSaleForm = ({
   onClose,
   onSave,
@@ -35,7 +30,6 @@ const AddSaleForm = ({
 }) => {
   const customers = useSelector((state) => state.data.customers);
 
-  // 1. STATE
   const [formData, setFormData] = useState({
     customer: defaultCustomer,
     fuel: "",
@@ -49,17 +43,18 @@ const AddSaleForm = ({
     note: "",
   });
 
-  // 2. CALCULATIONS
   const uniqueFuels = useMemo(() => {
-    const names = prices.map((p) => p.product);
-    return [...new Set(names)];
+    const names = prices.map((p) => p.product || p.fuelType);
+    return [...new Set(names)].filter(Boolean);
   }, [prices]);
 
   const availableBrands = useMemo(() => {
     if (!formData.fuel) return [];
     return [
       ...new Set(
-        prices.filter((p) => p.product === formData.fuel).map((p) => p.brand),
+        prices
+          .filter((p) => (p.product || p.fuelType) === formData.fuel)
+          .map((p) => p.brand),
       ),
     ];
   }, [prices, formData.fuel]);
@@ -67,11 +62,39 @@ const AddSaleForm = ({
   const availableUnits = useMemo(() => {
     if (!formData.fuel || !formData.brand) return [];
     return prices.filter(
-      (p) => p.product === formData.fuel && p.brand === formData.brand,
+      (p) =>
+        (p.product || p.fuelType) === formData.fuel &&
+        p.brand === formData.brand,
     );
   }, [prices, formData.fuel, formData.brand]);
 
-  // --- HANDLERS ---
+  // --- SAAS FIX: REAL-TIME STOCK CALCULATOR ---
+  const {
+    currentPriceItem,
+    availableStockLiters,
+    remainingStock,
+    isOverselling,
+  } = useMemo(() => {
+    const item = prices.find(
+      (p) =>
+        (p.product || p.fuelType) === formData.fuel &&
+        p.brand === formData.brand &&
+        p.unit === formData.unit,
+    );
+
+    const stock = item ? Number(item.currentStock || 0) : 0;
+    const isBarrel = /بەرمیل|barrel/i.test(formData.unit);
+    const requestedLiters =
+      Number(formData.quantity || 0) * (isBarrel ? 160 : 1);
+
+    return {
+      currentPriceItem: item,
+      availableStockLiters: stock,
+      remainingStock: stock - requestedLiters,
+      isOverselling: requestedLiters > stock,
+    };
+  }, [prices, formData.fuel, formData.brand, formData.unit, formData.quantity]);
+
   const handleChange = (field, value) => {
     if (
       ["quantity", "unitPrice", "paidAmount"].includes(field) &&
@@ -106,23 +129,28 @@ const AddSaleForm = ({
       if (field === "unit") {
         const priceItem = prices.find(
           (p) =>
-            p.product === next.fuel &&
+            (p.product || p.fuelType) === next.fuel &&
             p.brand === next.brand &&
             p.unit === value,
         );
-        next.unitPrice = priceItem ? priceItem.unitPriceIQD : "";
+        next.unitPrice = priceItem
+          ? priceItem.unitPriceIQD || priceItem.unitPrice
+          : "";
       }
 
       if (["quantity", "unitPrice", "unit"].includes(field)) {
         const q = parseFloat(next.quantity) || 0;
         const p = parseFloat(next.unitPrice) || 0;
-        next.totalPrice = Math.round(q * p);
+        const calculatedTotal = Math.round(q * p);
 
+        next.totalPrice = calculatedTotal;
+
+        // AUTO-CALCULATION: Default paidAmount to total for full payments
         if (
-          next.paymentStatus === "partial" &&
-          Number(next.paidAmount) > next.totalPrice
+          next.paymentStatus === "paid" ||
+          next.paymentStatus === "full_paid"
         ) {
-          next.paidAmount = next.totalPrice;
+          next.paidAmount = calculatedTotal;
         }
       }
       return next;
@@ -132,76 +160,45 @@ const AddSaleForm = ({
   const handleSubmit = (e) => {
     e.preventDefault();
     try {
-      console.log("Form Data on Submit:", formData);
+      if (!formData.customer) return toast.error("تکایە کڕیار هەڵبژێرە");
+      if (!formData.fuel || !formData.brand || !formData.unit)
+        return toast.error("زانیاری سووتەمەنی تەواو نییە");
+      if (Number(formData.quantity) <= 0)
+        return toast.error("بڕی سووتەمەنی هەڵەیە");
+
+      if (isOverselling) {
+        return toast.error(
+          "ناتوانیت داواکارییەکە جێبەجێ بکەیت. بڕی داواکراو زۆرترە لە کۆگا!",
+        );
+      }
 
       const selectedCustomerObj = customers.find(
         (c) => c.name === formData.customer,
       );
 
-      if (!selectedCustomerObj) {
-        console.log("Error: No customer selected");
-        alert("تکایە کڕیار هەڵبژێرە");
-        return toast.error("تکایە کڕیار هەڵبژێرە");
-      }
-      if (!formData.fuel || !formData.brand || !formData.unit) {
-        console.log("Error: Missing fuel info", {
-          fuel: formData.fuel,
-          brand: formData.brand,
-          unit: formData.unit,
-        });
-        alert("زانیاری سووتەمەنی تەواو نییە");
-        return toast.error("زانیاری سووتەمەنی تەواو نییە");
-      }
-      if (Number(formData.quantity) <= 0) {
-        console.log(
-          "Error: Quantity is less than or equal to 0",
-          formData.quantity,
-        );
-        // FORCE a native alert so they absolutely cannot miss it
-        alert("تکایە بڕی سووتەمەنی بنووسە. بڕی سووتەمەنی لە سفر زیاتر بێت!");
-        return toast.error("بڕی سووتەمەنی هەڵەیە");
-      }
-
       let finalStatus = formData.paymentStatus;
       let finalPaid = 0;
-      let finalRemain = 0;
 
       if (finalStatus === "partial") {
         const pay = Number(formData.paidAmount);
         if (pay >= formData.totalPrice) {
-          finalStatus = "paid";
+          finalStatus = "full_paid";
           finalPaid = formData.totalPrice;
-          finalRemain = 0;
-        } else if (pay <= 0) {
-          return toast.error("بۆ پارەی سفر، 'پێنەدراو' هەڵبژێرە");
         } else {
           finalPaid = pay;
-          finalRemain = formData.totalPrice - pay;
         }
-      } else if (finalStatus === "paid") {
+      } else if (finalStatus === "paid" || finalStatus === "full_paid") {
+        finalStatus = "full_paid";
         finalPaid = formData.totalPrice;
-        finalRemain = 0;
       } else {
-        finalStatus = "Not Paid";
+        finalStatus = "not_paid";
         finalPaid = 0;
-        finalRemain = formData.totalPrice;
       }
 
-      const priceItem = prices.find(
-        (p) =>
-          p.product === formData.fuel &&
-          p.brand === formData.brand &&
-          p.unit === formData.unit,
-      );
-      const buyPrice = priceItem ? priceItem.unitCostIQD || 0 : 0;
-      const estimatedProfit =
-        formData.totalPrice - buyPrice * Number(formData.quantity);
-
       const newTx = {
-        id: window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : Date.now().toString(),
         customerId: selectedCustomerObj.id,
         customer: formData.customer,
-        fuelProductId: priceItem ? priceItem.id : null,
+        fuelProductId: currentPriceItem ? currentPriceItem.id : null,
         fuel: formData.fuel,
         brand: formData.brand,
         unit: formData.unit,
@@ -209,25 +206,13 @@ const AddSaleForm = ({
         price: Number(formData.unitPrice),
         total: formData.totalPrice,
         paid: finalPaid,
-        remain: finalRemain,
         status: finalStatus,
-        date: (() => {
-          const d = new Date();
-          const day = String(d.getDate()).padStart(2, "0");
-          const month = String(d.getMonth() + 1).padStart(2, "0");
-          return `${day}/${month}/${d.getFullYear()}`;
-        })(),
-        time: new Date().toLocaleTimeString(),
         note: formData.note,
-        unitCost: buyPrice,
-        profit: estimatedProfit,
       };
-      
-      console.log("Saving new transaction:", newTx);
+
       onSave(newTx);
       onClose();
     } catch (err) {
-      console.error("Submit Error:", err);
       toast.error("هەڵەیەک ڕوویدا: " + err.message);
     }
   };
@@ -237,28 +222,26 @@ const AddSaleForm = ({
       className="fixed inset-0 z-[1060] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 text-right"
       dir="rtl"
     >
-      <div className="bg-surface border border-border rounded-xl w-full max-w-4xl shadow-2xl flex flex-col max-h-[95vh] animate-in fade-in zoom-in-95 duration-200">
-        {/* Header */}
+      <div className="bg-surface border border-border rounded-xl w-full max-w-4xl shadow-2xl flex flex-col max-h-[95vh]">
         <div className="flex justify-between items-center p-4 border-b border-border bg-surface rounded-t-xl">
           <h5 className="text-text-main font-bold flex items-center gap-2">
             <Plus size={20} className="text-primary" /> زیادکردنی فرۆشتن
           </h5>
           <button
             onClick={onClose}
-            className="text-text-muted hover:text-text-main p-1 hover:bg-surface-hover rounded-lg transition-colors"
+            className="text-text-muted hover:text-text-main p-1 hover:bg-surface-hover rounded-lg"
           >
             <X size={24} />
           </button>
         </div>
 
-        {/* Scrollable Body - AUTOCOMPLETE OFF */}
         <div className="flex-1 overflow-y-auto p-5 custom-scrollbar bg-surface-hover">
           <form
             onSubmit={handleSubmit}
             className="space-y-6"
             autoComplete="off"
           >
-            {/* 1. Main Info */}
+            {/* 1. Main Info Section */}
             <div className="bg-surface-active/50 border border-border rounded-xl p-5 relative pt-7">
               <h6 className="text-primary font-bold text-xs absolute -top-2.5 right-4 bg-surface-hover px-2 border border-border rounded flex items-center gap-1">
                 <User size={12} /> زانیاری سەرەکی
@@ -309,7 +292,6 @@ const AddSaleForm = ({
                   />
                 </div>
 
-                {/* Unit and Price Row */}
                 <div className="md:col-span-2 grid grid-cols-2 gap-3">
                   <div>
                     <label className="text-text-muted text-xs mb-1.5 block font-medium">
@@ -337,20 +319,19 @@ const AddSaleForm = ({
                         handleChange("unitPrice", e.target.value)
                       }
                       className={inputBaseClass}
-                      style={{ appearance: "textfield" }}
                       placeholder="0"
-                      autoComplete="off"
                     />
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* 2. Calculation */}
+            {/* 2. Inventory & Calculation Section */}
             <div className="bg-surface-active/50 border border-border rounded-xl p-5 relative pt-7">
               <h6 className="text-primary font-bold text-xs absolute -top-2.5 right-4 bg-surface-hover px-2 border border-border rounded flex items-center gap-1">
-                <Calculator size={12} /> هەژمارکردن
+                <Calculator size={12} /> هەژمارکردن و کۆگا
               </h6>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
                   <label className="text-text-muted text-xs mb-1.5 block font-medium">
@@ -360,18 +341,47 @@ const AddSaleForm = ({
                     type="number"
                     value={formData.quantity}
                     onChange={(e) => handleChange("quantity", e.target.value)}
-                    className={inputBaseClass}
-                    style={{ appearance: "textfield" }}
+                    className={`${inputBaseClass} ${isOverselling ? "border-red-500 focus:border-red-500 ring-red-500/20" : ""}`}
                     placeholder="0"
-                    autoComplete="off"
                   />
+
+                  {/* AUTO-STOCK CALCULATOR DISPLAY */}
+                  {currentPriceItem && formData.quantity && (
+                    <div className="mt-3 space-y-2">
+                      <div className="flex items-center gap-2 text-[11px] text-text-muted font-medium bg-surface p-2 rounded border border-border/50">
+                        <Package size={14} className="text-primary" />
+                        <span>بەردەست لە کۆگا:</span>
+                        <span className="font-mono text-text-main">
+                          {availableStockLiters.toLocaleString()} لیتر
+                        </span>
+                      </div>
+
+                      {!isOverselling && (
+                        <div className="flex items-center gap-2 text-[11px] text-emerald-500 bg-emerald-500/5 p-2 rounded border border-emerald-500/20 animate-in fade-in slide-in-from-right-2">
+                          <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                          <span>دوای فرۆشتن دەمێنێتەوە:</span>
+                          <span className="font-mono font-bold">
+                            {remainingStock.toLocaleString()} لیتر
+                          </span>
+                        </div>
+                      )}
+
+                      {isOverselling && (
+                        <div className="flex items-center gap-2 text-[11px] text-red-500 bg-red-500/5 p-2 rounded border border-red-500/20 animate-in shake duration-300">
+                          <AlertCircle size={14} />
+                          <span>بڕی داواکراو زۆرترە لە کۆگا!</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
+
                 <div>
                   <label className="text-text-muted text-xs mb-1.5 block font-medium">
                     کۆی گشتی (IQD)
                   </label>
                   <div
-                    className="w-full bg-surface border border-border rounded-lg p-3 text-primary text-lg font-mono font-bold text-left"
+                    className="w-full bg-surface border border-border rounded-lg p-3 text-primary text-xl font-mono font-bold text-left shadow-inner"
                     dir="ltr"
                   >
                     {formData.totalPrice.toLocaleString()}
@@ -380,29 +390,27 @@ const AddSaleForm = ({
               </div>
             </div>
 
-            {/* 3. Payment Status */}
             <PaymentStatusSelector
               paymentStatus={formData.paymentStatus}
               paidAmount={formData.paidAmount}
               totalPrice={formData.totalPrice}
               onStatusChange={(status) => handleChange("paymentStatus", status)}
-              onPaidAmountChange={(amount) => handleChange("paidAmount", amount)}
+              onPaidAmountChange={(amount) =>
+                handleChange("paidAmount", amount)
+              }
             />
 
-            {/* Note */}
             <div className="bg-surface-active/50 border border-border rounded-xl p-3">
               <textarea
                 value={formData.note}
                 onChange={(e) => handleChange("note", e.target.value)}
                 className={`${inputBaseClass} h-24 resize-none`}
                 placeholder="تێبینی زیادە..."
-                autoComplete="off"
               />
             </div>
           </form>
         </div>
 
-        {/* Footer */}
         <div className="p-4 border-t border-border bg-surface rounded-b-xl flex gap-3">
           <button
             onClick={onClose}
@@ -412,7 +420,8 @@ const AddSaleForm = ({
           </button>
           <button
             onClick={handleSubmit}
-            className="flex-[2] btn-primary py-3 px-6 rounded-xl shadow-lg"
+            disabled={isOverselling}
+            className={`flex-[2] py-3 px-6 rounded-xl shadow-lg font-bold transition-all ${isOverselling ? "bg-gray-600 text-gray-400 cursor-not-allowed opacity-50" : "btn-primary active:scale-95"}`}
           >
             پاشەکەوتکردن
           </button>
@@ -422,7 +431,6 @@ const AddSaleForm = ({
   );
 };
 
-// --- WRAPPER COMPONENT ---
 const AddSaleModal = (props) => {
   if (!props.isOpen) return null;
   return (
