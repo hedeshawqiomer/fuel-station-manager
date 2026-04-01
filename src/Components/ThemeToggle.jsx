@@ -2,18 +2,34 @@ import React, { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 
 export default function ThemeToggle() {
-  const [theme, setTheme] = useState(
-    localStorage.getItem("theme") || "dark" // Default to dark for now to match current look
-  );
+  const [theme, setTheme] = useState("dark");
 
   useEffect(() => {
-    const root = window.document.documentElement;
-    if (theme === "dark") {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
+    // Only access localStorage on the browser side to avoid Next.js Server Side Rendering crashes
+    if (typeof window !== "undefined") {
+      const stored = localStorage.getItem("theme") || "dark";
+      setTheme(stored);
+      
+      const root = window.document.documentElement;
+      if (stored === "dark") {
+        root.classList.add("dark");
+      } else {
+        root.classList.remove("dark");
+      }
     }
-    localStorage.setItem("theme", theme);
+  }, []);
+
+  // Update localStorage when user clicks toggle
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const root = window.document.documentElement;
+      if (theme === "dark") {
+        root.classList.add("dark");
+      } else {
+        root.classList.remove("dark");
+      }
+      localStorage.setItem("theme", theme);
+    }
   }, [theme]);
 
   const toggleTheme = () => {

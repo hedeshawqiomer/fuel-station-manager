@@ -43,11 +43,24 @@ export default function BusinessInfo() {
       return toast.error("ناوی خاوەن کار پێویستە!");
     }
 
-    // UPDATE REDUX (Frontend)
-    dispatch(updateUserInfo(formData));
+    try {
+      const res = await fetch("/api/auth/me", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData)
+      });
+      if (!res.ok) throw new Error("API failed");
+      
+      const { user } = await res.json();
+      
+      // Update Redux globally
+      dispatch(updateUserInfo(user));
 
-    toast.success("زانیارییەکان بە سەرکەوتوویی نوێکرانەوە");
-    setIsEditing(false);
+      toast.success("زانیارییەکان ڕاستەوخۆ لە کلاود نوێکرانەوە بە سەرکەوتوویی");
+      setIsEditing(false);
+    } catch {
+      toast.error("هەڵەیەک ڕوویدا لە نوێکردنەوە لە کلاود");
+    }
   };
 
   const handleCancel = () => {

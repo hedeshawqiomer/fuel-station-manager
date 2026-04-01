@@ -201,6 +201,7 @@ const AddSaleForm = ({
         id: window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : Date.now().toString(),
         customerId: selectedCustomerObj.id,
         customer: formData.customer,
+        fuelProductId: priceItem ? priceItem.id : null,
         fuel: formData.fuel,
         brand: formData.brand,
         unit: formData.unit,

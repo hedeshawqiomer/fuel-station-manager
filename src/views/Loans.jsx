@@ -83,13 +83,55 @@ export default function Loans() {
   }, [filteredLoans, filter]);
 
   const handleSaveNewLoan = async (tx) => {
-    dispatch(addTransaction(tx));
-    toast.success("قەرزەکە بە سەرکەوتوویی زیادکرا");
+    try {
+      const dbPayload = {
+        customerId: tx.customerId,
+        fuelProductId: tx.fuelProductId,
+        quantity: tx.qty,
+        paidAmount: tx.paid,
+      };
+
+      const res = await fetch("/api/sales", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(dbPayload),
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json();
+        toast.error(errorData.message || "سێرڤەر وەڵامی نەدایەوە");
+        return;
+      }
+
+      const { sale } = await res.json();
+      tx.id = sale.id; // Sync the frontend Redux state with the true Cloud ID
+
+      dispatch(addTransaction(tx));
+      toast.success("قەرزەکە بەتەواوی لە کلاود پاشەکەوتکرا کۆگاش کەمکرایەوە!");
+    } catch (err) {
+      console.error(err);
+      toast.error("کێشەیەک ڕوویدا لە تۆڕەکە (سیستەمی کلاود)");
+    }
   };
 
   const handleUpdateLoan = async (updatedTx) => {
-    dispatch(updateTransaction(updatedTx));
-    toast.success("زانیاری قەرز نوێکرایەوە");
+    try {
+      const res = await fetch("/api/sales", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: updatedTx.id,
+          paidAmount: updatedTx.paid,
+        }),
+      });
+
+      if (!res.ok) throw new Error("API failed");
+      
+      dispatch(updateTransaction(updatedTx));
+      toast.success("پارەدانی قەرزەکە بە سەرکەوتوویی لە کلاود نوێکرایەوە");
+    } catch {
+      toast.error("هەڵەیەک ڕوویدا لە کلاود");
+    }
   };
 
   return (

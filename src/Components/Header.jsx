@@ -42,6 +42,16 @@ export default function Header() {
     setIsOpen(false);
   };
 
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch (err) {
+      console.error(err);
+    }
+    dispatch(logout());
+    window.location.href = "/login";
+  };
+
   return (
     <header className="sticky top-0 z-40 bg-background border-b border-border h-16 flex items-center shadow-sm">
       <div className="flex items-center justify-between w-full px-4 lg:px-6">
@@ -125,7 +135,7 @@ export default function Header() {
               {/* Logout */}
               <div className="p-2 border-t border-border mt-1">
                 <button
-                  onClick={() => dispatch(logout())}
+                  onClick={handleLogout}
                   className="w-full flex items-center justify-end gap-3 px-3 py-2.5 text-sm text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-all font-medium group"
                 >
                   <span>دەرچوون</span>

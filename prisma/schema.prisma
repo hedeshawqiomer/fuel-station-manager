@@ -1,0 +1,218 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// In Prisma 6+ standard configuration
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// -----------------------------------------------------
+// 1. TENANTS & ACCESS
+// -----------------------------------------------------
+model Business {
+  id            String   @id @default(uuid())
+  name          String
+  address       String?
+  phone         String?
+  plan          String   @default("free") // free, basic, pro, enterprise
+  planExpiresAt DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  users          User[]
+  customers      Customer[]
+  fuelProducts   FuelProduct[]
+  transactions   Transaction[]
+  purchaseOrders PurchaseOrder[]
+  expenses       Expense[]
+  auditLogs      AuditLog[]
+
+  @@map("businesses")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("cashier") // admin, manager, cashier, accountant
+  isActive     Boolean  @default(true)
+  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  transactions Transaction[] @relation("ProcessedBy")
+  auditLogs    AuditLog[]
+
+  @@map("users")
+}
+
+// -----------------------------------------------------
+// 2. INVENTORY & SUPPPLY CHAIN
+// -----------------------------------------------------
+model FuelProduct {
+  id           String   @id @default(uuid())
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  
+  fuelType     String   @db.VarChar(100) // Benzin, Diesel, Kerosene
+  brand        String   @db.VarChar(100) // Quality/Brand
+  unit         String   @db.VarChar(50)  // Liters, Barrels
+  
+  // Pricing
+  unitPriceIqd Decimal  @db.Decimal(15,2) // Current selling price
+  unitCostIqd  Decimal  @db.Decimal(15,2) @default(0) // Current buy price for profit calc
+  
+  // Inventory Control
+  currentStock Decimal  @db.Decimal(15,3) @default(0)
+  reorderLevel Decimal  @db.Decimal(15,3) @default(1000)
+  maxCapacity  Decimal  @db.Decimal(15,3) @default(10000)
+  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  transactions   Transaction[]
+  purchaseOrders PurchaseOrder[]
+
+  @@map("fuel_products")
+}
+
+model Supplier {
+  id           String   @id @default(uuid())
+  name         String
+  contact      String?
+  email        String?
+  notes        String?
+  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  purchaseOrders PurchaseOrder[]
+
+  @@map("suppliers")
+}
+
+model PurchaseOrder {
+  id           String   @id @default(uuid())
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  
+  fuelProductId String
+  fuelProduct   FuelProduct @relation(fields: [fuelProductId], references: [id])
+  
+  supplierId   String
+  supplier     Supplier @relation(fields: [supplierId], references: [id])
+  
+  quantity     Decimal  @db.Decimal(15,3)
+  unitCost     Decimal  @db.Decimal(15,2)
+  totalCost    Decimal  @db.Decimal(15,2)
+  
+  orderDate    DateTime @default(now())
+  status       String   @default("delivered") // pending, delivered
+  
+  @@map("purchase_orders")
+}
+
+// -----------------------------------------------------
+// 3. SALES & CUSTOMERS
+// -----------------------------------------------------
+model Customer {
+  id           String   @id @default(uuid())
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  
+  name         String
+  phone        String?
+  notes        String?
+  creditLimit  Decimal  @db.Decimal(15,2) @default(0) // 0 means no credit limit
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  transactions Transaction[]
+
+  @@map("customers")
+}
+
+model Transaction {
+  id           String   @id @default(uuid())
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  
+  customerId   String
+  customer     Customer @relation(fields: [customerId], references: [id])
+  
+  processedById String
+  processedBy   User     @relation("ProcessedBy", fields: [processedById], references: [id])
+  
+  fuelProductId String
+  fuelProduct   FuelProduct @relation(fields: [fuelProductId], references: [id])
+  
+  quantity     Decimal  @db.Decimal(15,3)
+  
+  // Historical Prices securely captured at time of sale
+  unitPrice    Decimal  @db.Decimal(15,2) // Selling price captured
+  unitCost     Decimal  @db.Decimal(15,2) // Inventory cost captured for profit calc
+  unit         String   @db.VarChar(50)  @default("لیتر")
+  
+  // Totals
+  totalAmount  Decimal  @db.Decimal(15,2)
+  paidAmount   Decimal  @db.Decimal(15,2) @default(0)
+  
+  paymentStatus String   @default("not_paid") // full_paid, partial, not_paid
+  paymentMethod String   @default("cash") // cash, bank_transfer, check
+  note         String?
+  
+  // Using UTC Timestamps to prevent Timezone filtering issues
+  dateUnix     BigInt   // e.g. Date.now()
+  createdAt    DateTime @default(now())
+  
+  @@map("transactions")
+}
+
+// -----------------------------------------------------
+// 4. FINANCIALS & EXPENSES
+// -----------------------------------------------------
+model Expense {
+  id           String   @id @default(uuid())
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  
+  category     String   // Salaries, Utilities, Maintenance, etc.
+  amount       Decimal  @db.Decimal(15,2)
+  description  String?
+  dateUnix     BigInt
+  
+  createdAt    DateTime @default(now())
+
+  @@map("expenses")
+}
+
+// -----------------------------------------------------
+// 5. SECURITY & AUDITING
+// -----------------------------------------------------
+model AuditLog {
+  id           String   @id @default(uuid())
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  
+  action       String   // e.g., "DELETE_TRANSACTION", "ADD_SALE"
+  entityType   String   // e.g., "Transaction", "Customer"
+  entityId     String
+  
+  details      String?  @db.Text // JSON string containing old vs new values
+  ipAddress    String?
+  
+  createdAt    DateTime @default(now())
+
+  @@map("audit_logs")
+}

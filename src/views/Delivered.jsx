@@ -84,8 +84,34 @@ export default function Delivered() {
   }, [filtered]);
 
   const handleSaveTransaction = async (tx) => {
-    dispatch(addTransaction(tx));
-    toast.success("فرۆشتنەکە تۆمارکرا");
+    try {
+      const dbPayload = {
+        customerId: tx.customerId,
+        fuelProductId: tx.fuelProductId,
+        quantity: tx.qty,
+        paidAmount: tx.paid,
+      };
+
+      const res = await fetch("/api/sales", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(dbPayload),
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json();
+        toast.error(errorData.message || "سێرڤەر وەڵامی نەدایەوە");
+        return;
+      }
+
+      const { sale } = await res.json();
+      tx.id = sale.id; // Map native Next.js generated ID back to Redux state
+
+      dispatch(addTransaction(tx));
+      toast.success("فرۆشتنەکە لە سێرڤەری کلاود پاشەکەوتکرا کۆگاش کەمکرایەوە");
+    } catch (err) {
+      toast.error("هەڵەیەک ڕوویدا لە پاشەکەوتکردن لە کلاود");
+    }
   };
 
   return (

@@ -34,3 +34,4 @@ release/
 *.exe
 *.dmg
 *.zip
+/src/generated/prisma

@@ -17,7 +17,7 @@ export default function Customers() {
     c.name.toLowerCase().includes(searchTerm.toLowerCase()),
   );
 
-  const handleAdd = ({ name, phone }, onSuccess) => {
+  const handleAdd = async ({ name, phone }, onSuccess) => {
     if (!name.trim()) return toast.error("تکایە ناوی کڕیار بنووسە");
     if (!phone.trim()) return toast.error("تکایە ژمارەی مۆبایل بنووسە");
 
@@ -28,25 +28,47 @@ export default function Customers() {
       return toast.error("ئەم کڕیارە پێشتر تۆمارکراوە!");
     }
 
-    const newCustomer = {
-      id: crypto.randomUUID(),
-      name: name.trim(),
-      phone: phone.trim(),
-    };
+    try {
+      const res = await fetch("/api/customers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), phone: phone.trim() }),
+      });
 
-    dispatch(addCustomer(newCustomer));
-    toast.success("کڕیار بە سەرکەوتوویی زیادکرا");
-    
-    if (onSuccess) onSuccess();
+      if (!res.ok) throw new Error("API failed");
+      const { customer } = await res.json();
+
+      dispatch(addCustomer(customer));
+      toast.success("کڕیار بە سەرکەوتوویی لە کلاود زیادکرا");
+      
+      if (onSuccess) onSuccess();
+    } catch (error) {
+      toast.error("کێشەیەک ڕوویدا لە کلاود");
+    }
   };
 
   const handleDelete = (id) => {
     toast("دڵنیایت لە سڕینەوەی ئەم کڕیارە؟", {
       action: {
         label: "بەڵێ، بیسڕەوە",
-        onClick: () => {
-          dispatch(deleteCustomer(id));
-          toast.success("کڕیارەکە و هەموو تۆمارەکانی بە سەرکەوتوویی سڕایەوە");
+        onClick: async () => {
+          try {
+            const res = await fetch("/api/customers", {
+              method: "DELETE",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id })
+            });
+
+            if (!res.ok) {
+              const err = await res.json();
+              throw new Error(err.message || "Failed");
+            }
+
+            dispatch(deleteCustomer(id));
+            toast.success("کڕیارەکە بە سەرکەوتوویی لە کلاود سڕایەوە");
+          } catch (error) {
+            toast.error(error.message || "ناتوانیت بیسڕیتەوە!");
+          }
         },
       },
       cancel: { label: "نەخێر" },

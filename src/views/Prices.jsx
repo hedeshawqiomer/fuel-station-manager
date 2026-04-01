@@ -28,11 +28,9 @@ export default function Prices() {
     return [...new Set(names)];
   }, [prices]);
 
-  const saveToReduxAndDB = async (newPrices) => {
-    dispatch(updatePrices(newPrices));
-  };
 
-  const handleAdd = (formData) => {
+
+  const handleAdd = async (formData) => {
     const product = normProduct(formData.product);
     const brand = normSpaces(formData.brand);
     const unit = normUnit(formData.unit);
@@ -49,54 +47,84 @@ export default function Prices() {
       return toast.error("ئەم بەرهەمە پێشتر هەیە؛ تکایە نوێکردنەوە بەکاربهێنە");
     }
 
-    const newItem = {
-      product,
-      productNorm: product,
-      brand,
-      unit,
-      unitPriceIQD: price,
-    };
+    try {
+      const dbPayload = {
+        fuelType: product,
+        brand: brand,
+        unitPriceIqd: price,
+        unitCostIqd: 0,
+        unit: unit
+      };
 
-    saveToReduxAndDB([...prices, newItem]);
-    setAddOpen(false);
-    toast.success("بەرهەم بە سەرکەوتوویی زیادکرا");
+      const res = await fetch("/api/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(dbPayload)
+      });
+      if (!res.ok) throw new Error("API POST Error");
+      const { product: dbProduct } = await res.json();
+
+      const newItem = {
+        id: dbProduct.id,
+        product,
+        productNorm: product,
+        brand,
+        unit,
+        unitPriceIQD: price,
+      };
+
+      dispatch(updatePrices([...prices, newItem]));
+      setAddOpen(false);
+      toast.success("بەرهەم لە کلاود زیادکرا");
+    } catch {
+      toast.error("کێشەیەک ڕوویدا لە کلاود");
+    }
   };
 
-  const handleUpdate = (updatedItem) => {
-    if (updatedItem.unitPriceIQD < 0)
-      return toast.error("نرخ نابێت کەمتر بێت لە سفر");
+  const handleUpdate = async (updatedItem) => {
+    if (updatedItem.unitPriceIQD < 0) return toast.error("نرخ نابێت کەمتر بێت لە سفر");
 
-    const key = makeKey(
-      updatedItem.product,
-      updatedItem.brand,
-      updatedItem.unit,
-    );
+    try {
+      const res = await fetch("/api/products", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: updatedItem.id, unitPriceIqd: updatedItem.unitPriceIQD })
+      });
+      if (!res.ok) throw new Error("API PUT Error");
 
-    const newItems = prices.map((item) =>
-      makeKey(item.product, item.brand, item.unit) === key ? updatedItem : item,
-    );
+      const newItems = prices.map((item) =>
+        item.id === updatedItem.id ? updatedItem : item,
+      );
 
-    saveToReduxAndDB(newItems);
-    setRenewOpen(false);
-    toast.success("نرخ بە سەرکەوتوویی نوێکرایەوە");
+      dispatch(updatePrices(newItems));
+      setRenewOpen(false);
+      toast.success("نرخ لە کلاود نوێکرایەوە");
+    } catch {
+      toast.error("کێشەیەک ڕوویدا لە پەیوەندی بە کلاودەوە");
+    }
   };
 
-  const handleDelete = (itemToDelete) => {
-    if (!window.confirm("دڵنیایت لە سڕینەوەی ئەم بەرهەمە؟")) return;
+  const handleDelete = async (itemToDelete) => {
+    if (!window.confirm("دڵنیایت لە سڕینەوەی ئەم بەرهەمە لە کلاود؟ شێت دەبێت بگەڕێتەوە!")) return;
 
-    const key = makeKey(
-      itemToDelete.product,
-      itemToDelete.brand,
-      itemToDelete.unit,
-    );
+    try {
+      const res = await fetch("/api/products", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: itemToDelete.id })
+      });
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.message || "API Error");
+      }
 
-    const newItems = prices.filter(
-      (item) => makeKey(item.product, item.brand, item.unit) !== key,
-    );
-
-    saveToReduxAndDB(newItems);
-    setRenewOpen(false);
-    toast.success("بەرهەم سڕایەوە");
+      const newItems = prices.filter((item) => item.id !== itemToDelete.id);
+      dispatch(updatePrices(newItems));
+      setRenewOpen(false);
+      toast.success("سڕایەوە بەتەواوی لە کلاود!");
+    } catch (e) {
+      toast.error(e.message || "کێشەیەک ڕوویدا لە سڕینەوە!");
+    }
   };
 
   const filteredItems = prices.filter((item) => {
