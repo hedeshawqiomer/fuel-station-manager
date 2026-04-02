@@ -52,7 +52,6 @@ const Dashboard = () => {
 
   const dailyTransactions = useMemo(() => {
     return transactions.filter((t) => {
-      // SAAS FIX: Try unix timestamp first, fallback to date string
       if (t.dateUnix) {
         return isSameDay(new Date(Number(t.dateUnix)), selectedDate);
       }
@@ -84,25 +83,33 @@ const Dashboard = () => {
     };
 
     dailyTransactions.forEach((t) => {
-      // Support both legacy (total) and SaaS (totalAmount) fields
       const total = Number(t.totalAmount || t.total || 0);
       const paid = Number(t.paidAmount || t.paid || 0);
       const qty = Number(t.quantity || t.qty || 0);
-      const cost = Number(t.unitCost || 0) * qty;
+
+      // 🧠 SMART MATH: Convert Barrels to Liters for the profit engine!
+      const isBarrel = /بەرمیل|barrel/i.test(t.unit);
+      const actualLiters = isBarrel ? qty * 160 : qty;
+
+      // Cost is per liter, so multiply by actual volume
+      const cost = Number(t.unitCost || 0) * actualLiters;
 
       stats.dailyTotalMoney += total;
       stats.dailyTotalPaid += paid;
       stats.dailyTotalProfit += total - cost;
 
-      // Support both legacy (fuel) and SaaS (fuelProduct.fuelType) names
       const fuelName = t.fuel || t.fuelProduct?.fuelType || "Unknown";
-      const unitName = t.unit || "لیتر";
-      const key = `${fuelName}_${unitName}`;
+      const brandName = t.brand || t.fuelProduct?.brand || "";
+      const displayName = brandName ? `${fuelName} - ${brandName}` : fuelName;
+      
+      // We force the summary widget to ALWAYS group by physical Liters
+      const key = `${displayName}_لیتر`;
 
       if (!stats.fuelStats[key]) {
-        stats.fuelStats[key] = { name: fuelName, unit: unitName, qty: 0 };
+        stats.fuelStats[key] = { name: displayName, unit: "لیتر", qty: 0 };
       }
-      stats.fuelStats[key].qty += qty;
+      // Add the real physical liters to the widget
+      stats.fuelStats[key].qty += actualLiters;
     });
 
     stats.dailyTotalDebt = stats.dailyTotalMoney - stats.dailyTotalPaid;

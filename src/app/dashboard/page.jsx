@@ -38,19 +38,21 @@ export default function SaaSApplicationLayout() {
     const loadDB = async () => {
       try {
         // Fetch massive data graphs in parallel for performance
-        const [salesRes, productsRes, customersRes, authRes] =
+        const [salesRes, productsRes, customersRes, authRes, repaymentsRes] =
           await Promise.all([
             fetch("/api/sales"),
             fetch("/api/products"),
             fetch("/api/customers"),
             fetch("/api/auth/me"),
+            fetch("/api/repayments"),
           ]);
 
-        if (salesRes.ok && productsRes.ok && customersRes.ok && authRes.ok) {
+        if (salesRes.ok && productsRes.ok && customersRes.ok && authRes.ok && repaymentsRes.ok) {
           const { transactions } = await salesRes.json();
           const { products } = await productsRes.json();
           const { customers } = await customersRes.json();
           const { user } = await authRes.json();
+          const { repayments } = await repaymentsRes.json();
 
           // Hydrate Authentication silently in the background
           if (user) {
@@ -81,7 +83,7 @@ export default function SaaSApplicationLayout() {
                 const paid = Number(tx.paidAmount) || 0;
                 if (paid >= total && total > 0) return "paid";
                 if (paid > 0) return "partial";
-                return "Not Paid";
+                return "not_paid"; // ✅ FIXED: Exact match for the UI dictionary
               })(),
               date: legacyDate,
               time: `${String(dateObj.getHours()).padStart(2, "0")}:${String(dateObj.getMinutes()).padStart(2, "0")}`,
@@ -120,6 +122,7 @@ export default function SaaSApplicationLayout() {
               transactions: mappedTransactions,
               prices: mappedPrices,
               customers: mappedCustomers,
+              repayments: repayments || [],
             }),
           );
         }

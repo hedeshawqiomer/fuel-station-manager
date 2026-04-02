@@ -1,19 +1,36 @@
 import React, { useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
-import { addCustomer, deleteCustomer } from "../store/dataSlice";
+import { addCustomer, deleteCustomer, addRepayment, updateCustomerDetails, updateTransaction } from "../store/dataSlice";
 import { Users, Plus, Search, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import CustomerGrid from "../Components/shared/CustomerGrid";
 import AddCustomerModal from "../Components/shared/AddCustomerModal";
+import PayDebtModal from "../Components/PayDebtModal";
+import CustomerLedgerModal from "../Components/CustomerLedgerModal";
 
 export default function Customers() {
   const dispatch = useDispatch();
   const customers = useSelector((state) => state.data.customers);
+  const transactions = useSelector((state) => state.data.transactions);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isPayDebtOpen, setIsPayDebtOpen] = useState(false);
+  const [isLedgerOpen, setIsLedgerOpen] = useState(false);
+  const [selectedDebtCustomer, setSelectedDebtCustomer] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
 
-  const filteredCustomers = customers.filter((c) =>
+  // COMPUTE REAL DEBT from all transactions (not just balanceIqd)
+  const customersWithRealDebt = customers.map((c) => {
+    const customerTxs = transactions.filter((t) => t.customerId === c.id);
+    const realDebt = customerTxs.reduce((sum, tx) => {
+      const total = Number(tx.totalAmount || tx.total || 0);
+      const paid = Number(tx.paidAmount || tx.paid || 0);
+      return sum + Math.max(0, total - paid);
+    }, 0);
+    return { ...c, balance: realDebt };
+  });
+
+  const filteredCustomers = customersWithRealDebt.filter((c) =>
     c.name.toLowerCase().includes(searchTerm.toLowerCase()),
   );
 
@@ -77,6 +94,34 @@ export default function Customers() {
     });
   };
 
+  const submitDebtPayment = async (payload) => {
+    try {
+      const res = await fetch("/api/repayments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) throw new Error("API failed");
+      
+      const { repayment, updatedCustomer, updatedTransactions } = await res.json();
+
+      dispatch(addRepayment(repayment));
+      dispatch(updateCustomerDetails(updatedCustomer));
+      
+      // Update any individual transactions that got paid off by this generic payment
+      if (updatedTransactions && updatedTransactions.length > 0) {
+        // We import updateTransaction from dataSlice at top of file
+        updatedTransactions.forEach(tx => dispatch(updateTransaction(tx)));
+      }
+
+      toast.success("وەرگرتنی پارە بەسەرکەوتوویی پاشەکەوتکرا");
+      setIsPayDebtOpen(false);
+    } catch (error) {
+      toast.error("هەڵەیەک ڕوویدا لە کلاود");
+    }
+  };
+
   return (
     <div className="p-6">
       <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
@@ -113,12 +158,33 @@ export default function Customers() {
       <CustomerGrid
         filteredCustomers={filteredCustomers}
         handleDelete={handleDelete}
+        onPayDebt={(c) => {
+          setSelectedDebtCustomer(c);
+          setIsPayDebtOpen(true);
+        }}
+        onViewHistory={(c) => {
+          setSelectedDebtCustomer(c);
+          setIsLedgerOpen(true);
+        }}
       />
 
       <AddCustomerModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onSave={handleAdd}
+      />
+
+      <PayDebtModal
+        isOpen={isPayDebtOpen}
+        onClose={() => setIsPayDebtOpen(false)}
+        customer={selectedDebtCustomer}
+        onSave={submitDebtPayment}
+      />
+
+      <CustomerLedgerModal
+        isOpen={isLedgerOpen}
+        onClose={() => setIsLedgerOpen(false)}
+        customer={selectedDebtCustomer}
       />
     </div>
   );

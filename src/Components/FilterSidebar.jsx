@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { setPage, setFilter } from "../store/uiSlice";
+import { normalizePaymentStatus } from "../utils/helper";
 import {
   Home,
   Tag,
@@ -24,28 +25,32 @@ export default function FilterSidebar() {
   const user = useSelector((state) => state.auth.user);
   const { customers, transactions } = useSelector((state) => state.data);
 
-  // --- Local State ---
   const [searchTerm, setSearchTerm] = useState("");
 
   const showCustomerList = ["loans", "delivered"].includes(currentPage);
 
-  // --- HELPER: Normalize Strings ---
-  // This makes "Ali" == "ali " and "Paid" == "paid"
   const normalize = (str) => (str ? str.toString().trim().toLowerCase() : "");
 
-  // 1. FILTER TRANSACTIONS (Based on Page)
+  // 1. FILTER TRANSACTIONS (Matches exact logic of actual pages)
   const pageTransactions = useMemo(() => {
-    if (currentPage === "loans") {
-      return transactions.filter((t) => {
-        // SAFE CHECK: Handles "Not Paid", "not paid", "Credit", etc.
-        const s = normalize(t.status);
-        return (
-          s === "partial" || s === "not paid" || s === "credit" || s === ""
-        );
-      });
-    }
-    // For delivered, we return everything, so sidebar counts show total activity
-    return transactions;
+    return transactions.filter((t) => {
+      const numPaid = Number(t.paidAmount || t.paid || 0);
+      const numTotal = Number(t.totalAmount || t.total || 0);
+      const safeStatus = normalizePaymentStatus(
+        t.paymentStatus || t.status,
+        numPaid,
+        numTotal,
+      );
+
+      if (currentPage === "loans") {
+        // Loans page only shows unpaid or partially paid
+        return safeStatus !== "full_paid";
+      } else if (currentPage === "delivered") {
+        // Delivered page only shows fully paid
+        return safeStatus === "full_paid";
+      }
+      return true; // Dashboard or other pages
+    });
   }, [transactions, currentPage]);
 
   // 2. CALCULATE COUNTS (The Performance Fix)

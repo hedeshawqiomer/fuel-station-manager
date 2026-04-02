@@ -10,6 +10,7 @@ const initialState = {
   transactions: [],
   customers: [],
   prices: [],
+  repayments: [], // <-- PHASE 4: REPAYMENT LEDGER
 };
 
 const dataSlice = createSlice({
@@ -20,6 +21,21 @@ const dataSlice = createSlice({
       state.transactions = action.payload.transactions || [];
       state.customers = action.payload.customers || [];
       state.prices = action.payload.prices || [];
+      state.repayments = action.payload.repayments || [];
+    },
+    
+    // --- PHASE 4: UPDATE CUSTOMER PROFILE LIVE ---
+    updateCustomerDetails: (state, action) => {
+      const index = state.customers.findIndex(
+        (c) => c.id === action.payload.id,
+      );
+      if (index !== -1) {
+        state.customers[index] = { ...state.customers[index], ...action.payload };
+      }
+    },
+
+    addRepayment: (state, action) => {
+      state.repayments.unshift(action.payload);
     },
 
     addTransaction: (state, action) => {
@@ -27,9 +43,9 @@ const dataSlice = createSlice({
         ...action.payload,
         dateUnix: action.payload.dateUnix || getUnixTimestamp(),
         paymentStatus: normalizePaymentStatus(
-          action.payload.paymentStatus,
-          action.payload.paidAmount,
-          action.payload.totalAmount,
+          action.payload.paymentStatus || action.payload.status,
+          action.payload.paidAmount !== undefined ? action.payload.paidAmount : action.payload.paid,
+          action.payload.totalAmount !== undefined ? action.payload.totalAmount : action.payload.total,
         ),
       };
 
@@ -47,12 +63,19 @@ const dataSlice = createSlice({
         (t) => t.id === action.payload.id,
       );
       if (index !== -1) {
+        const oldTx = state.transactions[index];
+        const newPaid = action.payload.paidAmount !== undefined ? action.payload.paidAmount : action.payload.paid;
+        const newTotal = action.payload.totalAmount !== undefined ? action.payload.totalAmount : action.payload.total;
+        
         state.transactions[index] = {
+          ...oldTx,
           ...action.payload,
+          total: newTotal !== undefined ? newTotal : oldTx.total,
+          paid: newPaid !== undefined ? newPaid : oldTx.paid,
           paymentStatus: normalizePaymentStatus(
-            action.payload.paymentStatus,
-            action.payload.paidAmount,
-            action.payload.totalAmount,
+            action.payload.paymentStatus || action.payload.status || oldTx.paymentStatus,
+            newPaid !== undefined ? newPaid : oldTx.paid,
+            newTotal !== undefined ? newTotal : oldTx.total,
           ),
         };
       }
@@ -87,6 +110,8 @@ export const {
   addCustomer,
   deleteCustomer,
   updatePrices,
+  updateCustomerDetails,
+  addRepayment,
 } = dataSlice.actions;
 
 export default dataSlice.reducer;

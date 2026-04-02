@@ -1,23 +1,44 @@
 import React, { useState } from "react";
-import { useSelector } from "react-redux"; // 👈 Added Redux
-import { X, Plus, RefreshCw, Trash2, Droplet } from "lucide-react";
+import { useSelector } from "react-redux";
+import {
+  X,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Droplet,
+  TrendingUp,
+  Truck,
+  Package,
+  Loader2,
+} from "lucide-react";
 
 const inputClass =
   "w-full bg-surface border border-border rounded-lg p-3 text-white text-sm focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none transition-all placeholder:text-gray-600";
 const labelClass = "text-text-muted text-xs mb-1.5 block font-medium";
 
 // Wrapper
-const ModalWrapper = ({ onClose, title, icon: Icon, children }) => (
+const ModalWrapper = ({
+  onClose,
+  title,
+  icon: Icon,
+  children,
+  titleColor = "text-white",
+  isSubmitting,
+}) => (
   <div
     className="fixed inset-0 z-[1060] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 text-right"
     dir="rtl"
   >
     <div className="bg-surface border border-border rounded-xl w-full max-w-md shadow-2xl flex flex-col animate-in fade-in zoom-in-95 duration-200">
       <div className="flex justify-between items-center p-4 border-b border-border bg-surface rounded-t-xl">
-        <h5 className="text-white font-bold flex items-center gap-2">
+        <h5 className={`${titleColor} font-bold flex items-center gap-2`}>
           {Icon && <Icon size={20} className="text-primary" />} {title}
         </h5>
-        <button onClick={onClose} className="text-gray-400 hover:text-white">
+        <button
+          onClick={!isSubmitting ? onClose : undefined}
+          disabled={isSubmitting}
+          className="text-gray-400 hover:text-white disabled:opacity-50 transition-colors"
+        >
           <X size={24} />
         </button>
       </div>
@@ -33,26 +54,39 @@ export function AddModal({ isOpen, onClose, onAdd }) {
 }
 
 const AddModalForm = ({ onClose, onAdd }) => {
-  // 1. Get existing products
   const prices = useSelector((state) => state.data.prices);
   const existingProducts = [...new Set(prices.map((p) => p.product))];
 
   const [formData, setFormData] = useState({
     product: "",
     brand: "",
-    unit: "لیتر",
     price: "",
+    costPrice: "",
+    initialStock: "",
   });
 
-  const handleSubmit = (e) => {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    onAdd({ ...formData, price: Number(formData.price) });
+    setIsSubmitting(true);
+    await onAdd({
+      ...formData,
+      price: Number(formData.price),
+      costPrice: Number(formData.costPrice),
+      initialStock: Number(formData.initialStock),
+    });
+    setIsSubmitting(false);
   };
 
   return (
-    <ModalWrapper onClose={onClose} title="زیادکردنی بەرهەم" icon={Plus}>
+    <ModalWrapper
+      onClose={onClose}
+      title="زیادکردنی بەرهەم"
+      icon={Plus}
+      isSubmitting={isSubmitting}
+    >
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* 👇 DYNAMIC INPUT LIST */}
         <div>
           <label className={labelClass}>بەرهەم (Product)</label>
           <input
@@ -65,6 +99,7 @@ const AddModalForm = ({ onClose, onAdd }) => {
             className={inputClass}
             required
             autoFocus
+            disabled={isSubmitting}
           />
           <datalist id="products-list">
             {existingProducts.map((p, i) => (
@@ -73,35 +108,50 @@ const AddModalForm = ({ onClose, onAdd }) => {
           </datalist>
         </div>
 
-        <div>
-          <label className={labelClass}>جۆر (Brand)</label>
-          <input
-            value={formData.brand}
-            onChange={(e) =>
-              setFormData({ ...formData, brand: e.target.value })
-            }
-            placeholder="نموونە: لاناز..."
-            className={inputClass}
-            required
-          />
-        </div>
-
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className={labelClass}>یەکە</label>
-            <select
-              value={formData.unit}
+            <label className={labelClass}>جۆر (Brand)</label>
+            <input
+              value={formData.brand}
               onChange={(e) =>
-                setFormData({ ...formData, unit: e.target.value })
+                setFormData({ ...formData, brand: e.target.value })
               }
-              className={`${inputClass} cursor-pointer`}
-            >
-              <option value="لیتر">لیتر</option>
-              <option value="بەرمیل">بەرمیل</option>
-            </select>
+              placeholder="نموونە: لاناز..."
+              className={inputClass}
+              required
+              disabled={isSubmitting}
+            />
           </div>
           <div>
-            <label className={labelClass}>نرخ (IQD)</label>
+            <label className={labelClass}>یەکەی فرۆشتن</label>
+            <input
+              value="لیتر"
+              disabled
+              className={`${inputClass} bg-surface-active/50 text-text-muted cursor-not-allowed border-border/50`}
+            />
+          </div>
+        </div>
+
+        <div className="bg-surface-active/30 p-4 rounded-xl border border-border/50 grid grid-cols-2 gap-4 relative mt-2">
+          <h6 className="absolute -top-2.5 right-4 bg-surface text-primary text-[10px] font-bold px-2 border border-border/50 rounded flex items-center gap-1">
+            <TrendingUp size={10} /> پڕۆفایل و قازانج
+          </h6>
+          <div>
+            <label className={labelClass}>نرخی کڕین (تێچوو)</label>
+            <input
+              type="number"
+              value={formData.costPrice}
+              onChange={(e) =>
+                setFormData({ ...formData, costPrice: e.target.value })
+              }
+              placeholder="0"
+              className={`${inputClass} border-orange-500/30 focus:border-orange-500 text-orange-400`}
+              required
+              disabled={isSubmitting}
+            />
+          </div>
+          <div>
+            <label className={labelClass}>نرخی فرۆشتن (IQD)</label>
             <input
               type="number"
               value={formData.price}
@@ -109,16 +159,42 @@ const AddModalForm = ({ onClose, onAdd }) => {
                 setFormData({ ...formData, price: e.target.value })
               }
               placeholder="0"
-              className={inputClass}
+              className={`${inputClass} border-emerald-500/30 focus:border-emerald-500 text-emerald-400`}
               required
+              disabled={isSubmitting}
             />
           </div>
+
+          <div className="col-span-2 mt-2 pt-2 border-t border-border/50">
+            <label className={labelClass}>
+              کۆگای سەرەتایی (Physical Tank - لیتر)
+            </label>
+            <div className="relative">
+              <Package
+                size={16}
+                className="absolute right-3 top-3.5 text-blue-400"
+              />
+              <input
+                type="number"
+                value={formData.initialStock}
+                onChange={(e) =>
+                  setFormData({ ...formData, initialStock: e.target.value })
+                }
+                placeholder="بڕی لیتر بنووسە..."
+                className={`${inputClass} pr-10 border-blue-500/30 focus:border-blue-500 focus:ring-blue-500/20 text-blue-400 font-mono`}
+                disabled={isSubmitting}
+              />
+            </div>
+          </div>
         </div>
+
         <button
           type="submit"
-          className="btn-primary w-full py-3 mt-2 shadow-lg"
+          disabled={isSubmitting}
+          className="btn-primary w-full py-3 mt-4 shadow-lg hover:scale-[1.02] transition-transform flex justify-center items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
         >
-          زیادکردن
+          {isSubmitting ? <Loader2 size={18} className="animate-spin" /> : null}
+          {isSubmitting ? "چاوەڕێ بکە..." : "زیادکردن"}
         </button>
       </form>
     </ModalWrapper>
@@ -126,7 +202,14 @@ const AddModalForm = ({ onClose, onAdd }) => {
 };
 
 // --- RENEW MODAL ---
-export function RenewModal({ isOpen, onClose, data, onUpdate, onDelete }) {
+export function RenewModal({
+  isOpen,
+  onClose,
+  data,
+  onUpdate,
+  onDelete,
+  onOpenRefill,
+}) {
   if (!isOpen || !data) return null;
   return (
     <RenewModalForm
@@ -134,50 +217,196 @@ export function RenewModal({ isOpen, onClose, data, onUpdate, onDelete }) {
       data={data}
       onUpdate={onUpdate}
       onDelete={onDelete}
+      onOpenRefill={onOpenRefill}
     />
   );
 }
 
-const RenewModalForm = ({ onClose, data, onUpdate, onDelete }) => {
-  const [price, setPrice] = useState(data.unitPriceIQD);
+const RenewModalForm = ({
+  onClose,
+  data,
+  onUpdate,
+  onDelete,
+  onOpenRefill,
+}) => {
+  const [price, setPrice] = useState(data.unitPriceIQD || "");
+  const [costPrice, setCostPrice] = useState(data.unitCostIQD || 0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleUpdate = async () => {
+    setIsSubmitting(true);
+    await onUpdate({
+      ...data,
+      unitPriceIQD: Number(price),
+      unitCostIQD: Number(costPrice),
+    });
+    setIsSubmitting(false);
+  };
+
+  const handleDelete = async () => {
+    setIsSubmitting(true);
+    await onDelete(data);
+    setIsSubmitting(false);
+  };
+
   return (
-    <ModalWrapper onClose={onClose} title="نوێکردنەوەی نرخ" icon={RefreshCw}>
+    <ModalWrapper
+      onClose={onClose}
+      title="نوێکردنەوەی نرخ"
+      icon={RefreshCw}
+      isSubmitting={isSubmitting}
+    >
       <div className="space-y-5">
-        <div className="bg-surface-active/50 border border-border rounded-xl p-4 flex items-center gap-4">
-          <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
-            <Droplet size={20} />
+        <div className="bg-surface-active/50 border border-border rounded-xl p-4 flex justify-between items-center">
+          <div className="flex items-center gap-4">
+            <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <Droplet size={20} />
+            </div>
+            <div>
+              <h4 className="text-white font-bold text-sm">
+                {data.product} - {data.brand}
+              </h4>
+              <span className="text-text-muted text-xs">
+                یەکەی هەژمار: {data.unit}
+              </span>
+            </div>
+          </div>
+          <button
+            onClick={onOpenRefill}
+            disabled={isSubmitting}
+            className="bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 border border-blue-500/30 px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <Truck size={14} /> پڕکردنەوە
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className={labelClass}>نرخی کڕینی نوێ (تێچوو)</label>
+            <input
+              type="number"
+              value={costPrice}
+              onChange={(e) => setCostPrice(e.target.value)}
+              disabled={isSubmitting}
+              className={`${inputClass} text-lg font-bold text-orange-400 border-orange-500/30 focus:border-orange-500`}
+            />
           </div>
           <div>
-            <h4 className="text-white font-bold text-sm">
-              {data.product} - {data.brand}
-            </h4>
-            <span className="text-text-muted text-xs">
-              یەکەی هەژمار: {data.unit}
-            </span>
+            <label className={labelClass}>نرخی فرۆشتنی نوێ</label>
+            <input
+              type="number"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              disabled={isSubmitting}
+              className={`${inputClass} text-lg font-bold text-emerald-400 border-emerald-500/30 focus:border-emerald-500`}
+              autoFocus
+            />
           </div>
         </div>
-        <div>
-          <label className={labelClass}>نرخی نوێ (IQD)</label>
-          <input
-            type="number"
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-            className={`${inputClass} text-lg font-bold text-primary`}
-            autoFocus
-          />
-        </div>
-        <div className="flex gap-3 pt-2">
+
+        <div className="flex gap-3 pt-4">
           <button
-            onClick={() => onDelete(data)}
-            className="flex-1 bg-red-500/10 text-red-500 border border-red-500/20 py-3 rounded-xl font-bold flex items-center justify-center gap-2"
+            onClick={handleDelete}
+            disabled={isSubmitting}
+            className="flex-1 bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/20 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Trash2 size={18} /> سڕینەوە
           </button>
           <button
-            onClick={() => onUpdate({ ...data, unitPriceIQD: Number(price) })}
-            className="flex-[2] btn-primary py-3 rounded-xl shadow-lg flex items-center justify-center gap-2"
+            onClick={handleUpdate}
+            disabled={isSubmitting}
+            className="flex-[2] btn-primary py-3 rounded-xl shadow-lg flex items-center justify-center gap-2 hover:scale-[1.02] transition-transform disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
           >
-            <RefreshCw size={18} /> نوێکردنەوە
+            {isSubmitting ? (
+              <Loader2 size={18} className="animate-spin" />
+            ) : (
+              <RefreshCw size={18} />
+            )}
+            {isSubmitting ? "چاوەڕێ بکە..." : "نوێکردنەوە"}
+          </button>
+        </div>
+      </div>
+    </ModalWrapper>
+  );
+};
+
+// --- PURE LITER REFILL TANK MODAL ---
+export function RefillModal({ isOpen, onClose, data, onRefill }) {
+  if (!isOpen || !data) return null;
+  return <RefillModalForm onClose={onClose} data={data} onRefill={onRefill} />;
+}
+
+const RefillModalForm = ({ onClose, data, onRefill }) => {
+  const [amount, setAmount] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false); // 👈 ANTI-GLITCH STATE
+
+  const handleRefill = async () => {
+    const numAmount = Number(amount);
+    if (numAmount > 0) {
+      setIsSubmitting(true); // Lock the button!
+      await onRefill(data.id, numAmount);
+      setIsSubmitting(false); // Unlock it when finished
+    }
+  };
+
+  return (
+    <ModalWrapper
+      onClose={onClose}
+      title="زیادکردنی ستۆک (Delivery)"
+      icon={Truck}
+      titleColor="text-blue-400"
+      isSubmitting={isSubmitting}
+    >
+      <div className="space-y-5">
+        <div className="bg-surface-active/50 border border-border rounded-xl p-4 flex justify-between items-center">
+          <div>
+            <h4 className="text-white font-bold text-sm">
+              {data.product} - {data.brand}
+            </h4>
+            <span className="text-text-muted text-xs">کۆگای ئێستا:</span>
+          </div>
+          <div className="bg-surface px-3 py-1.5 rounded border border-border flex items-center gap-2">
+            <Package size={14} className="text-primary" />
+            <span className="text-white font-mono font-bold">
+              {data.currentStock?.toLocaleString() || 0} لیتر
+            </span>
+          </div>
+        </div>
+
+        <div>
+          <label className={labelClass}>بڕی هاتوو بۆ ناو تانک (بە لیتر)</label>
+          <input
+            type="number"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder="بڕی لیترەکان بنووسە..."
+            className={`${inputClass} text-lg font-bold text-blue-400 border-blue-500/30 focus:border-blue-500 focus:ring-blue-500/20`}
+            autoFocus
+            disabled={isSubmitting} // Lock input
+          />
+        </div>
+
+        <div className="flex gap-3 pt-4 border-t border-border/50">
+          <button
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="flex-1 bg-surface-active hover:bg-surface-hover text-white py-3 rounded-xl font-bold border border-border transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            پاشگەزبوونەوە
+          </button>
+
+          {/* 👇 LOCKED BUTTON */}
+          <button
+            onClick={handleRefill}
+            disabled={!amount || Number(amount) <= 0 || isSubmitting}
+            className="flex-[2] bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white py-3 rounded-xl shadow-lg font-bold flex items-center justify-center gap-2 hover:scale-[1.02] transition-all"
+          >
+            {isSubmitting ? (
+              <Loader2 size={18} className="animate-spin" />
+            ) : (
+              <Truck size={18} />
+            )}
+            {isSubmitting ? "چاوەڕێ بکە..." : "خستنە ناو تانک"}
           </button>
         </div>
       </div>

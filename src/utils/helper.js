@@ -54,11 +54,14 @@ export const calculateCustomerDebt = (customerId, allTransactions) => {
 
 // --- 5. DUPLICATE TRANSACTION CHECKER ---
 export const isDuplicateTransaction = (newTx, existingTransactions) => {
+  const newTotal = Number(newTx.totalAmount || newTx.total || 0);
+  const newUnix = Number(newTx.dateUnix || 0);
   return existingTransactions.some((tx) => {
     const sameCustomer = tx.customerId === newTx.customerId;
-    const sameAmount = Number(tx.totalAmount) === Number(newTx.totalAmount);
+    const sameAmount = Number(tx.totalAmount || tx.total || 0) === newTotal;
     // If they made the exact same transaction within the last 60 seconds (60000ms)
-    const withinOneMinute = Math.abs(tx.dateUnix - newTx.dateUnix) < 60000;
+    const txUnix = Number(tx.dateUnix || 0);
+    const withinOneMinute = Math.abs(txUnix - newUnix) < 60000;
 
     return sameCustomer && sameAmount && withinOneMinute;
   });

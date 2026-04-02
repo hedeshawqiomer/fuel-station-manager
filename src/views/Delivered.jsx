@@ -9,7 +9,7 @@ import { Receipt } from "../Components/Receipt";
 import DeliveredFilterBar from "../Components/shared/DeliveredFilterBar";
 import DeliveredStats from "../Components/shared/DeliveredStats";
 import DeliveredGrid from "../Components/shared/DeliveredGrid";
-import { normalizePaymentStatus } from "../utils/helper"; // <-- ADD THIS
+import { normalizePaymentStatus } from "../utils/helper";
 
 export default function Delivered() {
   const dispatch = useDispatch();
@@ -49,11 +49,8 @@ export default function Delivered() {
     setIsDetailsOpen(true);
   };
 
-  // --- 1. OPTIMIZED & SAFE FILTERING ---
-  // --- 1. BACKWARDS-COMPATIBLE FILTERING ---
   const filtered = useMemo(() => {
     return transactions.filter((t) => {
-      // 1. Safe Status Check (Understands both old and new data)
       const numPaid = Number(t.paidAmount || t.paid || 0);
       const numTotal = Number(t.totalAmount || t.total || 0);
       const safeStatus = normalizePaymentStatus(
@@ -64,18 +61,15 @@ export default function Delivered() {
 
       if (safeStatus !== "full_paid") return false;
 
-      // 2. Customer Filter
       const matchesCustomer =
         filter === "All" || normalize(t.customer) === normalize(filter);
 
-      // 3. Timezone-Safe Date Filter (Handles both old DD/MM/YYYY and new Unix)
       let matchesDate = true;
       if (startDate || endDate) {
         let txTime = t.dateUnix ? Number(t.dateUnix) : null;
 
-        // If it's old data without dateUnix, parse the old string
         if (!txTime && t.date) {
-          const parts = t.date.split("/"); // [dd, mm, yyyy]
+          const parts = t.date.split("/");
           txTime = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`).getTime();
         }
 
@@ -95,7 +89,6 @@ export default function Delivered() {
   }, [transactions, filter, startDate, endDate]);
 
   const { totalAmount, totalPaid, totalRemaining } = useMemo(() => {
-    // We use the fallback to t.total or t.totalAmount depending on your payload
     const amount = filtered.reduce(
       (a, b) => a + Number(b.totalAmount || b.total || 0),
       0,
@@ -107,7 +100,7 @@ export default function Delivered() {
     return {
       totalAmount: amount,
       totalPaid: paid,
-      totalRemaining: amount - paid, // Should always be 0 here since it's full_paid
+      totalRemaining: amount - paid,
     };
   }, [filtered]);
 
@@ -117,6 +110,7 @@ export default function Delivered() {
         customerId: tx.customerId,
         fuelProductId: tx.fuelProductId,
         quantity: tx.qty,
+        unit: tx.unit, // 👈 FIX: THIS SENDS "بەرمیل" TO THE BACKEND MATH ENGINE!
         paidAmount: tx.paid,
       };
 
@@ -155,7 +149,6 @@ export default function Delivered() {
         startDate={startDate}
         setStartDate={setStartDate}
         endDate={endDate}
-        setEndDate={setEndDate}
       />
 
       <DeliveredStats

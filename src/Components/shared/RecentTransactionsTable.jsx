@@ -33,20 +33,24 @@ export const RecentTransactionsTable = ({ transactions, onViewDetails }) => {
                   className="hover:bg-surface-hover transition-colors"
                 >
                   <td className="px-6 py-4">
-                    <div className="font-bold text-text-main">{tx.customer}</div>
+                    <div className="font-bold text-text-main">
+                      {tx.customer}
+                    </div>
                     <div className="text-[10px] text-text-muted font-mono">
-                      #{tx.id}
+                      #{tx.id.substring(0, 8)}...
                     </div>
                   </td>
-                  <td className="px-6 py-4 text-text-main">
+                  <td className="px-6 py-4 text-text-main font-bold">
                     {tx.fuel}{" "}
-                    <span className="text-text-muted text-xs">
+                    <span className="text-text-muted text-xs font-normal">
                       ({tx.brand})
                     </span>
                   </td>
                   <td className="px-6 py-4 font-mono text-text-main">
                     {tx.qty}{" "}
-                    <span className="text-primary text-xs">{tx.unit}</span>
+                    <span className="text-primary text-xs font-bold">
+                      {tx.unit}
+                    </span>
                   </td>
                   <td className="px-6 py-4 font-mono font-bold text-text-main">
                     {Number(tx.total).toLocaleString()}

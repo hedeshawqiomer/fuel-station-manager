@@ -1,12 +1,17 @@
+"use client";
+
 import React, { useState, useMemo } from "react";
 import { useSelector } from "react-redux";
 import { X, Calculator, User, Plus, AlertCircle, Package } from "lucide-react";
 import { toast } from "sonner";
+import { inputBaseClass } from "./ui/inputStyles";
+import { CustomSelect } from "./ui/CustomSelect";
+import { PaymentStatusSelector } from "./shared/PaymentStatusSelector";
 
 const DarkModeAutofillFix = () => (
   <style>{`
     input:-webkit-autofill,
-    input:-webkit-auntofill:hover, 
+    input:-webkit-autofill:hover, 
     input:-webkit-autofill:focus, 
     input:-webkit-autofill:active {
       -webkit-box-shadow: 0 0 0 1000px #151515 inset !important;
@@ -16,10 +21,6 @@ const DarkModeAutofillFix = () => (
     }
   `}</style>
 );
-
-import { inputBaseClass } from "./ui/inputStyles";
-import { CustomSelect } from "./ui/CustomSelect";
-import { PaymentStatusSelector } from "./shared/PaymentStatusSelector";
 
 const AddSaleForm = ({
   onClose,
@@ -34,7 +35,7 @@ const AddSaleForm = ({
     customer: defaultCustomer,
     fuel: "",
     brand: "",
-    unit: "",
+    unit: "لیتر",
     unitPrice: "",
     quantity: "",
     totalPrice: 0,
@@ -59,31 +60,21 @@ const AddSaleForm = ({
     ];
   }, [prices, formData.fuel]);
 
-  const availableUnits = useMemo(() => {
-    if (!formData.fuel || !formData.brand) return [];
-    return prices.filter(
-      (p) =>
-        (p.product || p.fuelType) === formData.fuel &&
-        p.brand === formData.brand,
-    );
-  }, [prices, formData.fuel, formData.brand]);
-
-  // --- SAAS FIX: REAL-TIME STOCK CALCULATOR ---
   const {
     currentPriceItem,
     availableStockLiters,
     remainingStock,
     isOverselling,
   } = useMemo(() => {
+    // Look up the product strictly by Fuel and Brand (since DB unit is only Liter now)
     const item = prices.find(
       (p) =>
         (p.product || p.fuelType) === formData.fuel &&
-        p.brand === formData.brand &&
-        p.unit === formData.unit,
+        p.brand === formData.brand,
     );
 
     const stock = item ? Number(item.currentStock || 0) : 0;
-    const isBarrel = /بەرمیل|barrel/i.test(formData.unit);
+    const isBarrel = formData.unit === "بەرمیل";
     const requestedLiters =
       Number(formData.quantity || 0) * (isBarrel ? 160 : 1);
 
@@ -119,33 +110,31 @@ const AddSaleForm = ({
 
       if (field === "fuel") {
         next.brand = "";
-        next.unit = "";
         next.unitPrice = "";
       } else if (field === "brand") {
-        next.unit = "";
         next.unitPrice = "";
       }
 
-      if (field === "unit") {
+      if (["unit", "brand", "fuel"].includes(field)) {
         const priceItem = prices.find(
           (p) =>
-            (p.product || p.fuelType) === next.fuel &&
-            p.brand === next.brand &&
-            p.unit === value,
+            (p.product || p.fuelType) === next.fuel && p.brand === next.brand,
         );
         next.unitPrice = priceItem
           ? priceItem.unitPriceIQD || priceItem.unitPrice
           : "";
       }
 
-      if (["quantity", "unitPrice", "unit"].includes(field)) {
+      // SMART MATH: Calculates total price perfectly whether it's 10 Liters or 10 Barrels
+      if (["quantity", "unitPrice", "unit", "brand", "fuel"].includes(field)) {
         const q = parseFloat(next.quantity) || 0;
         const p = parseFloat(next.unitPrice) || 0;
-        const calculatedTotal = Math.round(q * p);
+        const isBarrel = next.unit === "بەرمیل";
+
+        const calculatedTotal = Math.round(q * (isBarrel ? 160 : 1) * p);
 
         next.totalPrice = calculatedTotal;
 
-        // AUTO-CALCULATION: Default paidAmount to total for full payments
         if (
           next.paymentStatus === "paid" ||
           next.paymentStatus === "full_paid"
@@ -182,13 +171,13 @@ const AddSaleForm = ({
       if (finalStatus === "partial") {
         const pay = Number(formData.paidAmount);
         if (pay >= formData.totalPrice) {
-          finalStatus = "full_paid";
+          finalStatus = "paid";
           finalPaid = formData.totalPrice;
         } else {
           finalPaid = pay;
         }
       } else if (finalStatus === "paid" || finalStatus === "full_paid") {
-        finalStatus = "full_paid";
+        finalStatus = "paid";
         finalPaid = formData.totalPrice;
       } else {
         finalStatus = "not_paid";
@@ -201,9 +190,12 @@ const AddSaleForm = ({
         fuelProductId: currentPriceItem ? currentPriceItem.id : null,
         fuel: formData.fuel,
         brand: formData.brand,
-        unit: formData.unit,
-        qty: Number(formData.quantity),
+        unit: formData.unit, // 👈 RESTORED: Preserves "بەرمیل" or "لیتر" for the visual ledger
+        qty: Number(formData.quantity), // 👈 RESTORED: Preserves exact typed number
         price: Number(formData.unitPrice),
+        unitCost: currentPriceItem
+          ? Number(currentPriceItem.unitCostIQD || 0)
+          : 0,
         total: formData.totalPrice,
         paid: finalPaid,
         status: finalStatus,
@@ -302,15 +294,15 @@ const AddSaleForm = ({
                       onChange={(e) => handleChange("unit", e.target.value)}
                       disabled={!formData.brand}
                       placeholder="—"
-                      options={availableUnits.map((u) => ({
-                        value: u.unit,
-                        label: u.unit,
-                      }))}
+                      options={[
+                        { value: "لیتر", label: "لیتر" },
+                        { value: "بەرمیل", label: "بەرمیل" }, // 👈 FORCE THIS TO ALWAYS SHOW
+                      ]}
                     />
                   </div>
                   <div>
                     <label className="text-text-muted text-xs mb-1.5 block font-medium">
-                      نرخ (IQD)
+                      نرخی فرۆشتن (لیتر/IQD)
                     </label>
                     <input
                       type="number"
@@ -320,6 +312,7 @@ const AddSaleForm = ({
                       }
                       className={inputBaseClass}
                       placeholder="0"
+                      disabled
                     />
                   </div>
                 </div>
@@ -345,7 +338,6 @@ const AddSaleForm = ({
                     placeholder="0"
                   />
 
-                  {/* AUTO-STOCK CALCULATOR DISPLAY */}
                   {currentPriceItem && formData.quantity && (
                     <div className="mt-3 space-y-2">
                       <div className="flex items-center gap-2 text-[11px] text-text-muted font-medium bg-surface p-2 rounded border border-border/50">
@@ -355,6 +347,16 @@ const AddSaleForm = ({
                           {availableStockLiters.toLocaleString()} لیتر
                         </span>
                       </div>
+
+                      {formData.unit === "بەرمیل" && (
+                        <div className="flex items-center gap-2 text-[11px] text-blue-400 bg-blue-500/5 p-2 rounded border border-blue-500/20">
+                          <span>بڕی فرۆشراو بە لیتر دەکاتە:</span>
+                          <span className="font-mono font-bold text-blue-300">
+                            {(Number(formData.quantity) * 160).toLocaleString()}{" "}
+                            لیتر
+                          </span>
+                        </div>
+                      )}
 
                       {!isOverselling && (
                         <div className="flex items-center gap-2 text-[11px] text-emerald-500 bg-emerald-500/5 p-2 rounded border border-emerald-500/20 animate-in fade-in slide-in-from-right-2">

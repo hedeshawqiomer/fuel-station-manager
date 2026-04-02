@@ -1,13 +1,13 @@
 import React, { useState, useMemo } from "react";
 import { useSelector, useDispatch } from "react-redux";
-import { addTransaction, updateTransaction } from "../store/dataSlice";
+import { addTransaction, updateTransaction, updateCustomerDetails } from "../store/dataSlice";
 import AddSaleModal from "../Components/AddSaleModal";
 import AlterLoanModal from "../Components/AlterLoanModal";
 import LoanStatsCards from "../Components/shared/LoanStatsCards";
 import LoanFilterBar from "../Components/shared/LoanFilterBar";
 import LoanGrid from "../Components/shared/LoanGrid";
 import { toast } from "sonner";
-import { normalizePaymentStatus } from "../utils/helper"; // <-- ADD THIS
+import { normalizePaymentStatus } from "../utils/helper";
 
 export default function Loans() {
   const dispatch = useDispatch();
@@ -26,11 +26,9 @@ export default function Loans() {
 
   const normalize = (str) => (str ? str.toString().trim().toLowerCase() : "");
 
-  // --- 1. OPTIMIZED & SAFE FILTERING ---
-  // --- 1. BACKWARDS-COMPATIBLE FILTERING ---
+  // --- 1. SAFE FILTERING ---
   const filteredLoans = useMemo(() => {
     return transactions.filter((t) => {
-      // 1. Safe Status Check (Only partial and not_paid)
       const numPaid = Number(t.paidAmount || t.paid || 0);
       const numTotal = Number(t.totalAmount || t.total || 0);
       const safeStatus = normalizePaymentStatus(
@@ -39,13 +37,11 @@ export default function Loans() {
         numTotal,
       );
 
-      if (safeStatus === "full_paid") return false; // Hide fully paid
+      if (safeStatus === "full_paid") return false;
 
-      // 2. Customer Filter
       const matchesCustomer =
         filter === "All" || normalize(t.customer) === normalize(filter);
 
-      // 3. Timezone-Safe Date Filter
       let matchesDate = true;
       if (startDate || endDate) {
         let txTime = t.dateUnix ? Number(t.dateUnix) : null;
@@ -70,10 +66,8 @@ export default function Loans() {
     });
   }, [transactions, filter, startDate, endDate]);
 
-  // --- 2. THE DEBT CALCULATION FIX (Global Debt) ---
+  // --- 2. GLOBAL DEBT CALCULATION ---
   const { totalDebt, totalLoansCount, uniqueDebtors } = useMemo(() => {
-    // CRITICAL FIX: Debt is a running total. It should NOT be reduced by the Date Filter.
-    // We calculate debt across ALL time for the currently selected customer(s).
     let relevantTransactions = transactions;
 
     if (filter !== "All") {
@@ -82,7 +76,6 @@ export default function Loans() {
       );
     }
 
-    // Sum the true debt across the entire database history
     const trueGlobalDebt = relevantTransactions.reduce((acc, curr) => {
       const total = Number(curr.totalAmount || curr.total || 0);
       const paid = Number(curr.paidAmount || curr.paid || 0);
@@ -142,8 +135,13 @@ export default function Loans() {
         }),
       });
 
-      if (!res.ok) throw new Error("API failed");
+      if (!res.ok) {
+        const errorData = await res.json();
+        toast.error(errorData.message || "هەڵەیەک ڕوویدا لە کلاود");
+        return;
+      }
 
+      // Update the transaction in Redux with the correct status
       dispatch(updateTransaction(updatedTx));
       toast.success("پارەدانی قەرزەکە بە سەرکەوتوویی لە کلاود نوێکرایەوە");
     } catch {
@@ -198,3 +196,5 @@ export default function Loans() {
     </div>
   );
 }
+
+

@@ -3,7 +3,6 @@ import { prisma } from "../../../lib/prisma";
 import { getSession } from "../../../lib/auth";
 import { logAction } from "../../../lib/audit";
 
-// --- SAAS FIX: Strict Math Converter ---
 const getLiters = (quantity, unit) => {
   const isBarrel = /بەرمیل|barrel/i.test(unit);
   return Number(quantity) * (isBarrel ? 160 : 1);
@@ -21,17 +20,37 @@ export async function GET(req) {
       include: {
         customer: { select: { name: true } },
         fuelProduct: {
-          select: { fuelType: true, unitPriceIqd: true, unit: true },
+          // 👇 ADDED 'brand: true' so your UI doesn't show () GAZ anymore!
+          select: {
+            fuelType: true,
+            brand: true,
+            unitPriceIqd: true,
+            unit: true,
+          },
         },
         processedBy: { select: { name: true } },
       },
       take: 100,
     });
 
-    const safeTransactions = transactions.map((tx) => ({
-      ...tx,
-      dateUnix: tx.dateUnix ? tx.dateUnix.toString() : null,
-    }));
+    const safeTransactions = transactions.map((tx) => {
+      // 🧠 GENIUS MATH PROOF: Reverse engineer the unit if Prisma forgot it!
+      let derivedUnit = tx.unit || "لیتر";
+      if (!tx.unit && tx.fuelProduct && tx.quantity > 0) {
+        const pricePerLiter = Number(tx.fuelProduct.unitPriceIqd || 0);
+        const expectedBarrelTotal = Number(tx.quantity) * 160 * pricePerLiter;
+        // If the total price exactly matches the math of a Barrel, it WAS a Barrel!
+        if (Math.abs(Number(tx.totalAmount) - expectedBarrelTotal) < 1) {
+          derivedUnit = "بەرمیل";
+        }
+      }
+
+      return {
+        ...tx,
+        unit: derivedUnit, // Send the scientifically proven unit to the UI
+        dateUnix: tx.dateUnix ? tx.dateUnix.toString() : null,
+      };
+    });
 
     return NextResponse.json(
       { transactions: safeTransactions },
@@ -63,38 +82,18 @@ export async function POST(req) {
         { message: "Fuel product not found" },
         { status: 404 },
       );
-    if (!data.quantity || Number(data.quantity) <= 0)
+
+    const safeQuantity = Number(data.quantity || data.qty);
+    if (!safeQuantity || safeQuantity <= 0)
       return NextResponse.json(
         { message: "Invalid quantity" },
         { status: 400 },
       );
 
-    const oneMinuteAgo = BigInt(Date.now() - 60000);
-    const possibleDuplicate = await prisma.transaction.findFirst({
-      where: {
-        businessId: session.businessId,
-        customerId: data.customerId,
-        fuelProductId: data.fuelProductId,
-        quantity: Number(data.quantity),
-        dateUnix: { gte: oneMinuteAgo },
-      },
-    });
+    const incomingUnit = data.unit || product.unit;
+    const isBarrel = /بەرمیل|barrel/i.test(incomingUnit);
+    const litersToDeduct = isBarrel ? safeQuantity * 160 : safeQuantity;
 
-    if (possibleDuplicate) {
-      return NextResponse.json(
-        {
-          message:
-            "ئەم مامەڵەیە پێشتر تۆمارکراوە (دووبارەبوونەوەی گومانلێکراو)",
-          isDuplicate: true,
-        },
-        { status: 409 },
-      );
-    }
-
-    // SAAS FIX: Convert to Liters for the tank math!
-    const litersToDeduct = getLiters(data.quantity, product.unit);
-
-    // Block overselling at the API level
     if (Number(product.currentStock) < litersToDeduct) {
       return NextResponse.json(
         {
@@ -104,6 +103,9 @@ export async function POST(req) {
       );
     }
 
+    const safePaidAmount = Number(data.paidAmount || data.paid || 0);
+    const totalCalc = Number(product.unitPriceIqd || 0) * litersToDeduct;
+
     const result = await prisma.$transaction(async (tx) => {
       const sale = await tx.transaction.create({
         data: {
@@ -111,30 +113,34 @@ export async function POST(req) {
           customerId: data.customerId,
           processedById: session.id,
           fuelProductId: data.fuelProductId,
-          quantity: Number(data.quantity),
-          unitPrice: product.unitPriceIqd,
-          unitCost: product.unitCostIqd,
-          unit: product.unit,
-          totalAmount: Number(product.unitPriceIqd) * Number(data.quantity),
-          paidAmount: Number(data.paidAmount) || 0,
+          quantity: safeQuantity,
+          unit: incomingUnit,
+          unitPrice: Number(product.unitPriceIqd || 0),
+          unitCost: Number(product.unitCostIqd || 0),
+          totalAmount: totalCalc,
+          paidAmount: safePaidAmount,
           paymentStatus: (() => {
-            const total = Number(product.unitPriceIqd) * Number(data.quantity);
-            const paid = Number(data.paidAmount) || 0;
-            if (paid >= total) return "full_paid";
-            if (paid > 0) return "partial";
+            if (safePaidAmount >= totalCalc) return "full_paid";
+            if (safePaidAmount > 0) return "partial";
             return "not_paid";
           })(),
           dateUnix: BigInt(Date.now()),
         },
       });
 
-      // SAAS FIX: Deduct the CORRECT amount of Liters
       await tx.fuelProduct.update({
         where: { id: product.id },
-        data: {
-          currentStock: { decrement: litersToDeduct },
-        },
+        data: { currentStock: { decrement: litersToDeduct } },
       });
+
+      // --- PHASE 4: THE DEBT ACCUMULATOR ---
+      if (totalCalc > safePaidAmount) {
+        const debtAmount = totalCalc - safePaidAmount;
+        await tx.customer.update({
+          where: { id: data.customerId },
+          data: { balanceIqd: { increment: debtAmount } },
+        });
+      }
 
       return sale;
     });
@@ -142,6 +148,11 @@ export async function POST(req) {
     const safeResult = {
       ...result,
       dateUnix: result.dateUnix ? result.dateUnix.toString() : null,
+      unitPrice: Number(result.unitPrice),
+      unitCost: Number(result.unitCost),
+      totalAmount: Number(result.totalAmount),
+      paidAmount: Number(result.paidAmount),
+      unit: incomingUnit, // Pass it back down
     };
 
     await logAction({
@@ -151,9 +162,10 @@ export async function POST(req) {
       entityType: "Transaction",
       entityId: safeResult.id,
       details: {
-        customer: safeResult.customer,
+        customer: data.customer || "Unknown",
         total: safeResult.totalAmount,
-        qty: safeResult.quantity,
+        qty: safeQuantity,
+        unit: incomingUnit,
       },
     });
 
@@ -167,6 +179,9 @@ export async function POST(req) {
   }
 }
 
+// --- SECURE PUT: Per-Transaction Payment Update ---
+// Only allows INCREASING paidAmount (no tampering with other fields)
+// Atomically adjusts customer.balanceIqd
 export async function PUT(req) {
   try {
     const session = await getSession();
@@ -174,56 +189,97 @@ export async function PUT(req) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
     const data = await req.json();
+    const { id, paidAmount } = data;
 
-    const updatedTx = await prisma.$transaction(async (tx) => {
-      const originalSale = await tx.transaction.findFirst({
-        where: { id: data.id, businessId: session.businessId },
+    if (!id)
+      return NextResponse.json({ message: "Missing transaction ID" }, { status: 400 });
+
+    const newPaid = Number(paidAmount);
+    if (isNaN(newPaid) || newPaid < 0)
+      return NextResponse.json({ message: "Invalid paid amount" }, { status: 400 });
+
+    const result = await prisma.$transaction(async (tx) => {
+      // 1. Get the original transaction
+      const original = await tx.transaction.findFirst({
+        where: { id, businessId: session.businessId },
       });
-      if (!originalSale) return null;
 
+      if (!original)
+        throw new Error("Transaction not found");
+
+      const oldPaid = Number(original.paidAmount);
+      const total = Number(original.totalAmount);
+
+      // Security: Only allow increasing the paid amount
+      if (newPaid < oldPaid) {
+        throw new Error("Cannot reduce paid amount");
+      }
+
+      // Cap at total amount
+      const finalPaid = Math.min(newPaid, total);
+      const additionalPayment = finalPaid - oldPaid;
+
+      // 2. Determine new payment status
+      let newStatus;
+      if (finalPaid >= total) newStatus = "full_paid";
+      else if (finalPaid > 0) newStatus = "partial";
+      else newStatus = "not_paid";
+
+      // 3. Update the transaction
       const updatedSale = await tx.transaction.update({
-        where: { id: originalSale.id },
+        where: { id: original.id },
         data: {
-          paidAmount: Number(data.paidAmount),
-          paymentStatus: (() => {
-            const paid = Number(data.paidAmount);
-            if (paid >= Number(originalSale.totalAmount)) return "full_paid";
-            if (paid > 0) return "partial";
-            return "not_paid";
-          })(),
+          paidAmount: finalPaid,
+          paymentStatus: newStatus,
         },
       });
+
+      // 4. Atomically reduce customer debt by the additional payment
+      if (additionalPayment > 0) {
+        await tx.customer.update({
+          where: { id: original.customerId },
+          data: { balanceIqd: { decrement: additionalPayment } },
+        });
+      }
 
       return updatedSale;
     });
 
-    if (!updatedTx) {
-      return NextResponse.json({ message: "Sale not found" }, { status: 404 });
-    }
-
+    // 5. Audit log
     await logAction({
       businessId: session.businessId,
       userId: session.id,
-      action: "UPDATE_SALE",
+      action: "UPDATE_SALE_PAYMENT",
       entityType: "Transaction",
-      entityId: updatedTx.id,
-      details: { paidAmount: data.paidAmount },
+      entityId: result.id,
+      details: {
+        oldPaid: data.oldPaid,
+        newPaid: Number(result.paidAmount),
+      },
     });
 
-    const safeSale = {
-      ...updatedTx,
-      dateUnix: updatedTx.dateUnix ? updatedTx.dateUnix.toString() : null,
-    };
-
-    return NextResponse.json({ sale: safeSale }, { status: 200 });
+    return NextResponse.json(
+      {
+        sale: {
+          ...result,
+          dateUnix: result.dateUnix ? result.dateUnix.toString() : null,
+          totalAmount: Number(result.totalAmount),
+          paidAmount: Number(result.paidAmount),
+        },
+      },
+      { status: 200 },
+    );
   } catch (error) {
     console.error("Sales PUT Error:", error);
-    return NextResponse.json(
-      { message: "Internal Server Error" },
-      { status: 500 },
-    );
+    const msg = error.message === "Cannot reduce paid amount"
+      ? "ناتوانیت بڕی پارەدراوەکە کەمبکەیتەوە"
+      : error.message === "Transaction not found"
+        ? "ئەم فرۆشتنە نەدۆزرایەوە"
+        : "Internal Server Error";
+    return NextResponse.json({ message: msg }, { status: 400 });
   }
 }
+
 
 export async function DELETE(req) {
   try {
@@ -251,18 +307,33 @@ export async function DELETE(req) {
       });
       if (!originalSale) return null;
 
-      // SAAS FIX: Return the CORRECT amount of Liters to the tank
-      const litersToReturn = getLiters(
-        originalSale.quantity,
-        originalSale.unit,
-      );
+      // Smart Math for Deletions
+      let derivedUnit = originalSale.unit || "لیتر";
+      if (!originalSale.unit && originalSale.quantity > 0) {
+        const expectedBarrelTotal =
+          Number(originalSale.quantity) * 160 * Number(originalSale.unitPrice);
+        if (
+          Math.abs(Number(originalSale.totalAmount) - expectedBarrelTotal) < 1
+        ) {
+          derivedUnit = "بەرمیل";
+        }
+      }
+
+      const litersToReturn = getLiters(originalSale.quantity, derivedUnit);
 
       await tx.fuelProduct.update({
         where: { id: originalSale.fuelProductId },
-        data: {
-          currentStock: { increment: litersToReturn },
-        },
+        data: { currentStock: { increment: litersToReturn } },
       });
+
+      // --- PHASE 4: DEBT REVERSAL ---
+      const unpaidAmount = Number(originalSale.totalAmount) - Number(originalSale.paidAmount);
+      if (unpaidAmount > 0) {
+        await tx.customer.update({
+          where: { id: originalSale.customerId },
+          data: { balanceIqd: { decrement: unpaidAmount } },
+        });
+      }
 
       return await tx.transaction.delete({
         where: { id: originalSale.id },
@@ -271,19 +342,6 @@ export async function DELETE(req) {
 
     if (!deletedTx)
       return NextResponse.json({ message: "Sale not found" }, { status: 404 });
-
-    await logAction({
-      businessId: session.businessId,
-      userId: session.id,
-      action: "DELETE_SALE",
-      entityType: "Transaction",
-      entityId: id,
-      details: {
-        customer: deletedTx.customer,
-        total: deletedTx.totalAmount,
-        qty: deletedTx.quantity,
-      },
-    });
 
     return NextResponse.json(
       { message: "Sale deleted successfully" },

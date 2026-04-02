@@ -18,18 +18,19 @@ export default function DeliveredGrid({
         </div>
       ) : (
         filteredTransactions.map((t) => {
-          // SAFE STATUS CHECK
-          const rawStatus = t.status || t.Status || "";
-          const status = rawStatus.toString().toLowerCase().trim();
+          // SAFE STATUS CHECK — handles all variants
+          const rawStatus = (t.paymentStatus || t.status || t.Status || "").toString().toLowerCase().trim();
+          const isPaid = rawStatus === "paid" || rawStatus === "full_paid";
+          const isPartial = rawStatus === "partial";
 
           let badgeClass = "";
           let badgeText = "";
 
-          if (status === "paid") {
+          if (isPaid) {
             badgeClass =
               "bg-emerald-500/10 text-emerald-500 border-emerald-500/20";
             badgeText = "پێدراو";
-          } else if (status === "partial") {
+          } else if (isPartial) {
             badgeClass = "bg-amber-500/10 text-amber-500 border-amber-500/20";
             badgeText = "بەشێک";
           } else {

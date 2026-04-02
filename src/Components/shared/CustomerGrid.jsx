@@ -1,7 +1,7 @@
 import React from "react";
 import { Users, Phone, Trash2 } from "lucide-react";
 
-export default function CustomerGrid({ filteredCustomers, handleDelete }) {
+export default function CustomerGrid({ filteredCustomers, handleDelete, onPayDebt, onViewHistory }) {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       {filteredCustomers.length === 0 ? (
@@ -13,34 +13,69 @@ export default function CustomerGrid({ filteredCustomers, handleDelete }) {
           <p className="text-text-muted font-medium">هیچ کڕیارێک نەدۆزرایەوە</p>
         </div>
       ) : (
-        filteredCustomers.map((c) => (
-          <div
-            key={c.id}
-            className="card-base p-4 flex justify-between items-center group hover:border-primary/50 hover:-translate-y-1 transition-all shadow-md"
-          >
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-surface-active rounded-full flex items-center justify-center text-text-muted border border-border group-hover:border-primary group-hover:text-primary transition-colors">
-                <Users size={20} />
-              </div>
-              <div>
-                <h3 className="font-bold text-lg text-text-main">{c.name}</h3>
-                <div className="flex items-center gap-1.5 text-text-muted text-sm mt-0.5">
-                  <Phone size={12} className="text-primary" />
-                  <span dir="ltr" className="font-mono">
-                    {c.phone || "---"}
-                  </span>
+        filteredCustomers.map((c) => {
+          const hasDebt = Number(c.balance) > 0;
+          return (
+            <div
+              key={c.id}
+              className={`card-base p-4 flex justify-between items-center group transition-all shadow-md ${hasDebt ? "border-red-500/20 hover:border-red-500/50" : "hover:border-primary/50 hover:-translate-y-1"}`}
+            >
+              <div className="flex items-center gap-4">
+                <div
+                  className={`w-12 h-12 rounded-full flex items-center justify-center border transition-colors cursor-pointer ${hasDebt ? "bg-red-500/10 text-red-400 border-red-500/20 group-hover:border-red-500 hover:bg-red-500/20" : "bg-surface-active text-text-muted border-border group-hover:border-primary group-hover:text-primary hover:bg-primary/20"}`}
+                  onClick={() => onViewHistory(c)}
+                  title="مێژووی مامەڵەکان"
+                >
+                  <Users size={20} />
+                </div>
+                <div>
+                  <h3 
+                    className="font-bold text-lg text-text-main cursor-pointer hover:text-primary transition-colors"
+                    onClick={() => onViewHistory(c)}
+                  >
+                    {c.name}
+                  </h3>
+                  <div className="flex flex-col gap-0.5 mt-0.5">
+                    <div className="flex items-center gap-1.5 text-text-muted text-sm">
+                      <Phone size={12} className="text-primary" />
+                      <span dir="ltr" className="font-mono">
+                        {c.phone || "---"}
+                      </span>
+                    </div>
+                    {hasDebt && (
+                      <div className="text-xs font-bold text-red-400 mt-1 flex items-center gap-1">
+                        <span className="text-[10px] text-text-muted">
+                          قەرز:
+                        </span>
+                        <span className="font-mono">
+                          {Number(c.balance).toLocaleString()} IQD
+                        </span>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
+              <div className="flex flex-col gap-2">
+                {hasDebt && (
+                  <button
+                    onClick={() => onPayDebt(c)}
+                    className="text-emerald-500 hover:text-white bg-emerald-500/10 hover:bg-emerald-500 p-2 rounded-lg transition-all text-xs font-bold"
+                    title="دانەوەی قەرز"
+                  >
+                    پارەدان
+                  </button>
+                )}
+                <button
+                  onClick={() => handleDelete(c.id)}
+                  className="text-text-muted hover:text-red-500 hover:bg-red-500/10 p-2 rounded-lg transition-all flex items-center justify-center"
+                  title="سڕینەوە"
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
             </div>
-            <button
-              onClick={() => handleDelete(c.id)}
-              className="text-text-muted hover:text-red-500 hover:bg-red-500/10 p-2.5 rounded-lg transition-all"
-              title="سڕینەوە"
-            >
-              <Trash2 size={18} />
-            </button>
-          </div>
-        ))
+          );
+        })
       )}
     </div>
   );
