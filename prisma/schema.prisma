@@ -27,6 +27,8 @@ model Business {
   fuelProducts   FuelProduct[]
   transactions   Transaction[]
   purchaseOrders PurchaseOrder[]
+  suppliers      Supplier[]
+  supplierPayments SupplierPayment[]
   expenses       Expense[]
   auditLogs      AuditLog[]
   repayments     Repayment[]
@@ -49,6 +51,7 @@ model User {
   updatedAt DateTime @updatedAt
 
   transactions Transaction[] @relation("ProcessedBy")
+  purchaseOrders PurchaseOrder[] @relation("PoProcessedBy")
   auditLogs    AuditLog[]
 
   @@map("users")
@@ -85,16 +88,22 @@ model FuelProduct {
 }
 
 model Supplier {
-  id      String  @id @default(uuid())
-  name    String
-  contact String?
-  email   String?
-  notes   String?
+  id         String   @id @default(uuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  name       String
+  phone      String?
+  email      String?
+  notes      String?
+  balanceIqd Decimal @default(0) @db.Decimal(15, 2) // Running standing debt
+  isArchived Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   purchaseOrders PurchaseOrder[]
+  payments       SupplierPayment[]
 
   @@map("suppliers")
 }
@@ -110,12 +119,18 @@ model PurchaseOrder {
   supplierId String
   supplier   Supplier @relation(fields: [supplierId], references: [id])
 
+  processedById String
+  processedBy   User   @relation("PoProcessedBy", fields: [processedById], references: [id])
+
   quantity  Decimal @db.Decimal(15, 3)
   unitCost  Decimal @db.Decimal(15, 2)
   totalCost Decimal @db.Decimal(15, 2)
 
-  orderDate DateTime @default(now())
-  status    String   @default("delivered") // pending, delivered
+  paidAmount  Decimal @default(0) @db.Decimal(15, 2)
+  paymentStatus String @default("not_paid") // full_paid, partial, not_paid
+  
+  dateUnix  BigInt
+  createdAt DateTime @default(now())
 
   @@map("purchase_orders")
 }
@@ -217,6 +232,23 @@ model Repayment {
   createdAt DateTime @default(now())
 
   @@map("repayments")
+}
+
+model SupplierPayment {
+  id         String   @id @default(uuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  supplierId String
+  supplier   Supplier @relation(fields: [supplierId], references: [id])
+
+  amount Decimal @db.Decimal(15, 2)
+  note   String?
+
+  dateUnix  BigInt
+  createdAt DateTime @default(now())
+
+  @@map("supplier_payments")
 }
 
 model AuditLog {

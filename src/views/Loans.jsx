@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { useSelector, useDispatch } from "react-redux";
-import { addTransaction, updateTransaction, updateCustomerDetails } from "../store/dataSlice";
+import { addTransaction, updateTransaction, updateCustomerDetails, addRepayment } from "../store/dataSlice";
 import AddSaleModal from "../Components/AddSaleModal";
 import AlterLoanModal from "../Components/AlterLoanModal";
 import LoanStatsCards from "../Components/shared/LoanStatsCards";
@@ -141,8 +141,16 @@ export default function Loans() {
         return;
       }
 
+      const { repayment } = await res.json();
+
       // Update the transaction in Redux with the correct status
       dispatch(updateTransaction(updatedTx));
+
+      // Also add the repayment to Redux so it appears in Customer Ledger History
+      if (repayment) {
+        dispatch(addRepayment(repayment));
+      }
+
       toast.success("پارەدانی قەرزەکە بە سەرکەوتوویی لە کلاود نوێکرایەوە");
     } catch {
       toast.error("هەڵەیەک ڕوویدا لە کلاود");

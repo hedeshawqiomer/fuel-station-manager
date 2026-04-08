@@ -43,6 +43,7 @@ export async function POST(req) {
 
     const safeExpense = {
       ...newExpense,
+      amount: Number(newExpense.amount),
       dateUnix: newExpense.dateUnix ? newExpense.dateUnix.toString() : null
     };
 

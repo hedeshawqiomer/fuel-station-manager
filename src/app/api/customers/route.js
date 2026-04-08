@@ -147,10 +147,16 @@ export async function PATCH(req) {
         },
       });
 
+      const safeRestoredCustomer = {
+        ...restoredCustomer,
+        balanceIqd: Number(restoredCustomer.balanceIqd || 0),
+        creditLimit: Number(restoredCustomer.creditLimit || 0),
+      };
+
       return NextResponse.json(
         {
           message: "کڕیارەکە بە سەرکەوتوویی گەڕێنرایەوە", // "Customer successfully restored"
-          customer: restoredCustomer,
+          customer: safeRestoredCustomer,
         },
         { status: 200 },
       );

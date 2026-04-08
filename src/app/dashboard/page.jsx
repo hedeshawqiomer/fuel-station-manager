@@ -12,6 +12,7 @@ import PricesView from "../../views/Prices";
 import DeliveredView from "../../views/Delivered";
 import LoansView from "../../views/Loans";
 import CustomersView from "../../views/Customers";
+import SuppliersView from "../../views/Suppliers";
 import BusinessInfoView from "../../views/BusinessInfo";
 
 import { toggleSidebar } from "../../store/uiSlice";
@@ -38,13 +39,16 @@ export default function SaaSApplicationLayout() {
     const loadDB = async () => {
       try {
         // Fetch massive data graphs in parallel for performance
-        const [salesRes, productsRes, customersRes, authRes, repaymentsRes] =
+        const [salesRes, productsRes, customersRes, authRes, repaymentsRes, suppliersRes, posRes, spRes] =
           await Promise.all([
             fetch("/api/sales"),
             fetch("/api/products"),
             fetch("/api/customers"),
             fetch("/api/auth/me"),
             fetch("/api/repayments"),
+            fetch("/api/suppliers"),
+            fetch("/api/purchase-orders"),
+            fetch("/api/supplier-payments"),
           ]);
 
         if (salesRes.ok && productsRes.ok && customersRes.ok && authRes.ok && repaymentsRes.ok) {
@@ -53,6 +57,11 @@ export default function SaaSApplicationLayout() {
           const { customers } = await customersRes.json();
           const { user } = await authRes.json();
           const { repayments } = await repaymentsRes.json();
+          
+          let suppliers = [], purchaseOrders = [], supplierPayments = [];
+          if (suppliersRes?.ok) { const data = await suppliersRes.json(); suppliers = data.suppliers || []; }
+          if (posRes?.ok) { const data = await posRes.json(); purchaseOrders = data.purchaseOrders || []; }
+          if (spRes?.ok) { const data = await spRes.json(); supplierPayments = data.supplierPayments || []; }
 
           // Hydrate Authentication silently in the background
           if (user) {
@@ -123,6 +132,9 @@ export default function SaaSApplicationLayout() {
               prices: mappedPrices,
               customers: mappedCustomers,
               repayments: repayments || [],
+              suppliers,
+              purchaseOrders,
+              supplierPayments,
             }),
           );
         }
@@ -170,6 +182,7 @@ export default function SaaSApplicationLayout() {
           {currentPage === "loans" && <LoansView />}
           {currentPage === "delivered" && <DeliveredView />}
           {currentPage === "customers" && <CustomersView />}
+          {currentPage === "suppliers" && <SuppliersView />}
           {currentPage === "businessInfo" && <BusinessInfoView />}
         </main>
       </div>

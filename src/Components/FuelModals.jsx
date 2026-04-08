@@ -337,30 +337,50 @@ export function RefillModal({ isOpen, onClose, data, onRefill }) {
 }
 
 const RefillModalForm = ({ onClose, data, onRefill }) => {
+  const suppliers = useSelector((state) => state.data.suppliers || []);
+  
   const [amount, setAmount] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false); // 👈 ANTI-GLITCH STATE
+  const [supplierId, setSupplierId] = useState("");
+  const [unitCost, setUnitCost] = useState(data.unitCostIQD || "");
+  const [paidAmount, setPaidAmount] = useState("");
+  
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const totalCost = Number(amount) * Number(unitCost);
+  const remainingDebt = totalCost - Number(paidAmount);
 
   const handleRefill = async () => {
     const numAmount = Number(amount);
+    if (!supplierId) {
+      alert("کۆمپانیا هەڵبژێرە"); // Select supplier
+      return;
+    }
+    
     if (numAmount > 0) {
-      setIsSubmitting(true); // Lock the button!
-      await onRefill(data.id, numAmount);
-      setIsSubmitting(false); // Unlock it when finished
+      setIsSubmitting(true);
+      await onRefill({
+        id: data.id, 
+        addedStock: numAmount,
+        supplierId,
+        unitCost: Number(unitCost),
+        paidAmount: Number(paidAmount)
+      });
+      setIsSubmitting(false);
     }
   };
 
   return (
     <ModalWrapper
       onClose={onClose}
-      title="زیادکردنی ستۆک (Delivery)"
+      title="زیادکردنی ستۆک (Purchase Order)"
       icon={Truck}
       titleColor="text-blue-400"
       isSubmitting={isSubmitting}
     >
-      <div className="space-y-5">
+      <div className="space-y-4 text-sm">
         <div className="bg-surface-active/50 border border-border rounded-xl p-4 flex justify-between items-center">
           <div>
-            <h4 className="text-white font-bold text-sm">
+            <h4 className="text-white font-bold">
               {data.product} - {data.brand}
             </h4>
             <span className="text-text-muted text-xs">کۆگای ئێستا:</span>
@@ -374,16 +394,67 @@ const RefillModalForm = ({ onClose, data, onRefill }) => {
         </div>
 
         <div>
-          <label className={labelClass}>بڕی هاتوو بۆ ناو تانک (بە لیتر)</label>
-          <input
-            type="number"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            placeholder="بڕی لیترەکان بنووسە..."
-            className={`${inputClass} text-lg font-bold text-blue-400 border-blue-500/30 focus:border-blue-500 focus:ring-blue-500/20`}
-            autoFocus
-            disabled={isSubmitting} // Lock input
-          />
+          <label className={labelClass}>کۆمپانیا / دابینکەر (Supplier)</label>
+          <select
+            value={supplierId}
+            onChange={(e) => setSupplierId(e.target.value)}
+            className={inputClass}
+            disabled={isSubmitting}
+            required
+          >
+            <option value="">هەڵبژێرە...</option>
+            {suppliers.map(s => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className={labelClass}>بڕی لیتر (Liters)</label>
+            <input
+              type="number"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="بڕ..."
+              className={`${inputClass} font-bold text-blue-400 border-blue-500/30 focus:border-blue-500`}
+              disabled={isSubmitting}
+            />
+          </div>
+          <div>
+            <label className={labelClass}>نرخی کڕین (Cost/L)</label>
+            <input
+              type="number"
+              value={unitCost}
+              onChange={(e) => setUnitCost(e.target.value)}
+              placeholder="تێچوو..."
+              className={`${inputClass} font-bold text-orange-400 border-orange-500/30 focus:border-orange-500`}
+              disabled={isSubmitting}
+            />
+          </div>
+        </div>
+
+        <div className="bg-surface-active p-3 rounded-xl border border-border mt-2">
+          <div className="flex justify-between text-sm mb-3">
+            <span className="text-text-muted">کۆی گشتی تێچوو:</span>
+            <span className="text-white font-bold">{totalCost.toLocaleString()} IQD</span>
+          </div>
+          <div>
+            <label className={labelClass}>بڕی پێدراو (Paid Upfront)</label>
+            <input
+              type="number"
+              value={paidAmount}
+              onChange={(e) => setPaidAmount(e.target.value)}
+              placeholder="0 IQD"
+              className={`${inputClass} border-emerald-500/30 focus:border-emerald-500 text-emerald-400`}
+              disabled={isSubmitting}
+            />
+          </div>
+          {remainingDebt > 0 && paidAmount !== "" && (
+             <div className="mt-2 text-xs text-red-400 text-center font-bold">
+               دەچێتە سەر قەرز: {remainingDebt.toLocaleString()} IQD
+             </div>
+          )}
         </div>
 
         <div className="flex gap-3 pt-4 border-t border-border/50">
@@ -394,19 +465,13 @@ const RefillModalForm = ({ onClose, data, onRefill }) => {
           >
             پاشگەزبوونەوە
           </button>
-
-          {/* 👇 LOCKED BUTTON */}
           <button
             onClick={handleRefill}
-            disabled={!amount || Number(amount) <= 0 || isSubmitting}
+            disabled={isSubmitting || !amount || !supplierId}
             className="flex-[2] bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white py-3 rounded-xl shadow-lg font-bold flex items-center justify-center gap-2 hover:scale-[1.02] transition-all"
           >
-            {isSubmitting ? (
-              <Loader2 size={18} className="animate-spin" />
-            ) : (
-              <Truck size={18} />
-            )}
-            {isSubmitting ? "چاوەڕێ بکە..." : "خستنە ناو تانک"}
+            {isSubmitting ? <Loader2 size={18} className="animate-spin" /> : <Truck size={18} />}
+            {isSubmitting ? "چاوەڕێ بکە..." : "وەرگرتنی ستۆک (PO)"}
           </button>
         </div>
       </div>

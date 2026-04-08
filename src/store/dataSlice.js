@@ -11,6 +11,10 @@ const initialState = {
   customers: [],
   prices: [],
   repayments: [], // <-- PHASE 4: REPAYMENT LEDGER
+  // --- PHASE 5: ACCOUNTS PAYABLE ---
+  suppliers: [],
+  purchaseOrders: [],
+  supplierPayments: [],
 };
 
 const dataSlice = createSlice({
@@ -22,6 +26,9 @@ const dataSlice = createSlice({
       state.customers = action.payload.customers || [];
       state.prices = action.payload.prices || [];
       state.repayments = action.payload.repayments || [];
+      state.suppliers = action.payload.suppliers || [];
+      state.purchaseOrders = action.payload.purchaseOrders || [];
+      state.supplierPayments = action.payload.supplierPayments || [];
     },
     
     // --- PHASE 4: UPDATE CUSTOMER PROFILE LIVE ---
@@ -100,6 +107,29 @@ const dataSlice = createSlice({
     updatePrices: (state, action) => {
       state.prices = action.payload;
     },
+
+    // --- PHASE 5: ACCOUNTS PAYABLE REDUCERS ---
+    addSupplier: (state, action) => {
+      state.suppliers.unshift(action.payload);
+    },
+    updateSupplier: (state, action) => {
+      const index = state.suppliers.findIndex((s) => s.id === action.payload.id);
+      if (index !== -1) {
+        state.suppliers[index] = { ...state.suppliers[index], ...action.payload };
+      }
+    },
+    addPurchaseOrder: (state, action) => {
+      state.purchaseOrders.unshift(action.payload);
+    },
+    updatePurchaseOrder: (state, action) => {
+      const index = state.purchaseOrders.findIndex((p) => p.id === action.payload.id);
+      if (index !== -1) {
+        state.purchaseOrders[index] = { ...state.purchaseOrders[index], ...action.payload };
+      }
+    },
+    addSupplierPayment: (state, action) => {
+      state.supplierPayments.unshift(action.payload);
+    },
   },
 });
 
@@ -112,6 +142,11 @@ export const {
   updatePrices,
   updateCustomerDetails,
   addRepayment,
+  addSupplier,
+  updateSupplier,
+  addPurchaseOrder,
+  updatePurchaseOrder,
+  addSupplierPayment,
 } = dataSlice.actions;
 
 export default dataSlice.reducer;

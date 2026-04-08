@@ -136,7 +136,16 @@ export async function PUT(req) {
       },
     });
 
-    return NextResponse.json({ product: updated }, { status: 200 });
+    const safeProduct = {
+      ...updated,
+      unitPriceIqd: Number(updated.unitPriceIqd || 0),
+      unitCostIqd: Number(updated.unitCostIqd || 0),
+      currentStock: Number(updated.currentStock || 0),
+      reorderLevel: Number(updated.reorderLevel || 0),
+      maxCapacity: Number(updated.maxCapacity || 0),
+    };
+
+    return NextResponse.json({ product: safeProduct }, { status: 200 });
   } catch (error) {
     console.error("Products PUT Error:", error);
     return NextResponse.json(

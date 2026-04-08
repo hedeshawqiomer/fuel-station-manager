@@ -234,16 +234,32 @@ export async function PUT(req) {
         },
       });
 
+      let newRepayment = null;
+
       // 4. Atomically reduce customer debt by the additional payment
       if (additionalPayment > 0) {
         await tx.customer.update({
           where: { id: original.customerId },
           data: { balanceIqd: { decrement: additionalPayment } },
         });
+
+        // 4b. Create a matching Repayment record so it appears in the History ledger!
+        newRepayment = await tx.repayment.create({
+          data: {
+            businessId: session.businessId,
+            customerId: original.customerId,
+            amount: additionalPayment,
+            note: `دانەوەی قەرزی پسووڵەی ناو تۆماری فرۆشتن`,
+            dateUnix: Date.now(),
+          }
+        });
       }
 
-      return updatedSale;
+      return { updatedSale, newRepayment };
     });
+
+    const updatedSale = result.updatedSale;
+    const newRepayment = result.newRepayment;
 
     // 5. Audit log
     await logAction({
@@ -251,21 +267,29 @@ export async function PUT(req) {
       userId: session.id,
       action: "UPDATE_SALE_PAYMENT",
       entityType: "Transaction",
-      entityId: result.id,
+      entityId: updatedSale.id,
       details: {
         oldPaid: data.oldPaid,
-        newPaid: Number(result.paidAmount),
+        newPaid: Number(updatedSale.paidAmount),
       },
     });
 
     return NextResponse.json(
       {
         sale: {
-          ...result,
-          dateUnix: result.dateUnix ? result.dateUnix.toString() : null,
-          totalAmount: Number(result.totalAmount),
-          paidAmount: Number(result.paidAmount),
+          ...updatedSale,
+          quantity: Number(updatedSale.quantity),
+          unitPrice: Number(updatedSale.unitPrice),
+          unitCost: Number(updatedSale.unitCost),
+          dateUnix: updatedSale.dateUnix ? updatedSale.dateUnix.toString() : null,
+          totalAmount: Number(updatedSale.totalAmount),
+          paidAmount: Number(updatedSale.paidAmount),
         },
+        repayment: newRepayment ? {
+          ...newRepayment,
+          amount: Number(newRepayment.amount),
+          dateUnix: newRepayment.dateUnix.toString(),
+        } : null,
       },
       { status: 200 },
     );

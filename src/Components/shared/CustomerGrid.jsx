@@ -55,23 +55,32 @@ export default function CustomerGrid({ filteredCustomers, handleDelete, onPayDeb
                   </div>
                 </div>
               </div>
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-2 shrink-0">
                 {hasDebt && (
                   <button
                     onClick={() => onPayDebt(c)}
-                    className="text-emerald-500 hover:text-white bg-emerald-500/10 hover:bg-emerald-500 p-2 rounded-lg transition-all text-xs font-bold"
-                    title="دانەوەی قەرز"
+                    className="text-emerald-500 hover:text-white bg-emerald-500/10 hover:bg-emerald-500 p-2 px-3 rounded-lg transition-all text-xs font-bold w-full text-center"
+                    title="دانەوەی قەرز (پارەدان)"
                   >
                     پارەدان
                   </button>
                 )}
-                <button
-                  onClick={() => handleDelete(c.id)}
-                  className="text-text-muted hover:text-red-500 hover:bg-red-500/10 p-2 rounded-lg transition-all flex items-center justify-center"
-                  title="سڕینەوە"
-                >
-                  <Trash2 size={16} />
-                </button>
+                <div className="flex gap-2 w-full">
+                  <button
+                    onClick={() => onViewHistory(c)}
+                    className="text-blue-400 hover:text-white bg-blue-500/10 hover:bg-blue-500 p-2 flex-1 rounded-lg transition-all text-xs font-bold flex items-center justify-center"
+                    title="مێژوو (History)"
+                  >
+                    مێژوو
+                  </button>
+                  <button
+                    onClick={() => handleDelete(c.id)}
+                    className="text-text-muted hover:text-red-500 hover:bg-red-500/10 p-2 rounded-lg transition-all flex items-center justify-center bg-surface-active"
+                    title="سڕینەوە (Delete)"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
               </div>
             </div>
           );

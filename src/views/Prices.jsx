@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { useSelector, useDispatch } from "react-redux";
-import { updatePrices } from "../store/dataSlice";
+import { updatePrices, updateSupplier, addPurchaseOrder } from "../store/dataSlice";
 import { AddModal, RenewModal, RefillModal } from "../Components/FuelModals";
 import { Plus } from "lucide-react";
 import {
@@ -155,28 +155,45 @@ export default function Prices() {
     }
   };
 
-  const handleRefill = async (id, addedAmount) => {
+  const handleRefill = async (payload) => {
     try {
       const res = await fetch("/api/products/stock", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, addedStock: addedAmount }),
+        body: JSON.stringify(payload),
       });
 
       if (!res.ok) throw new Error("API Error");
-      const { product } = await res.json();
+      const { product, purchaseOrder } = await res.json();
 
       const newItems = prices.map((item) =>
-        item.id === id
-          ? { ...item, currentStock: Number(product.currentStock) }
+        item.id === payload.id
+          ? { 
+              ...item, 
+              currentStock: Number(product.currentStock),
+              unitCostIQD: Number(product.unitCostIqd) // update the cost basis live!
+            }
           : item,
       );
 
       dispatch(updatePrices(newItems));
+      
+      // Update Accounts Payable state
+      if (purchaseOrder) {
+        dispatch(addPurchaseOrder(purchaseOrder));
+      }
+
       setRefillOpen(false);
-      toast.success("بەسەرکەوتوویی خرایە کۆگاوە 🚚");
+      toast.success("وەرگیرا و وەسڵ تۆمارکرا 🚚");
+
+      // Silently refresh global data to sync supplier debts
+      fetch("/api/suppliers").then(r=>r.json()).then(d => {
+         if (d.suppliers) {
+           d.suppliers.forEach(s => dispatch(updateSupplier(s)));
+         }
+      });
     } catch (e) {
-      toast.error("کێشەیەک ڕوویدا لە کاتی زیادکردنی ستۆک");
+      toast.error("کێشەیەک ڕوویدا لە کاتی وەرگرتنی ستۆک");
     }
   };
 
