@@ -1,6 +1,12 @@
 import React, { useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
-import { addCustomer, deleteCustomer, addRepayment, updateCustomerDetails, updateTransaction } from "../store/dataSlice";
+import {
+  addCustomer,
+  deleteCustomer,
+  addRepayment,
+  updateCustomerDetails,
+  updateTransaction,
+} from "../store/dataSlice";
 import { Users, Plus, Search, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import CustomerGrid from "../Components/shared/CustomerGrid";
@@ -18,6 +24,7 @@ export default function Customers() {
   const [isLedgerOpen, setIsLedgerOpen] = useState(false);
   const [selectedDebtCustomer, setSelectedDebtCustomer] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [deletingId, setDeletingId] = useState(null);
 
   // COMPUTE REAL DEBT from all transactions (not just balanceIqd)
   const customersWithRealDebt = customers.map((c) => {
@@ -34,7 +41,7 @@ export default function Customers() {
     c.name.toLowerCase().includes(searchTerm.toLowerCase()),
   );
 
-  const handleAdd = async ({ name, phone }, onSuccess) => {
+  const handleAdd = async ({ name, phone }) => {
     if (!name.trim()) return toast.error("تکایە ناوی کڕیار بنووسە");
     if (!phone.trim()) return toast.error("تکایە ژمارەی مۆبایل بنووسە");
 
@@ -42,7 +49,8 @@ export default function Customers() {
       (c) => c.name.toLowerCase() === name.trim().toLowerCase(),
     );
     if (exists) {
-      return toast.error("ئەم کڕیارە پێشتر تۆمارکراوە!");
+      toast.error("ئەم کڕیارە پێشتر تۆمارکراوە!");
+      return false;
     }
 
     try {
@@ -57,10 +65,10 @@ export default function Customers() {
 
       dispatch(addCustomer(customer));
       toast.success("کڕیار بە سەرکەوتوویی لە کلاود زیادکرا");
-      
-      if (onSuccess) onSuccess();
+      return true;
     } catch (error) {
       toast.error("کێشەیەک ڕوویدا لە کلاود");
+      return false;
     }
   };
 
@@ -69,11 +77,13 @@ export default function Customers() {
       action: {
         label: "بەڵێ، بیسڕەوە",
         onClick: async () => {
+          if (deletingId) return;
+          setDeletingId(id);
           try {
             const res = await fetch("/api/customers", {
               method: "DELETE",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ id })
+              body: JSON.stringify({ id }),
             });
 
             if (!res.ok) {
@@ -85,6 +95,8 @@ export default function Customers() {
             toast.success("کڕیارەکە بە سەرکەوتوویی لە کلاود سڕایەوە");
           } catch (error) {
             toast.error(error.message || "ناتوانیت بیسڕیتەوە!");
+          } finally {
+            setDeletingId(null);
           }
         },
       },
@@ -103,16 +115,17 @@ export default function Customers() {
       });
 
       if (!res.ok) throw new Error("API failed");
-      
-      const { repayment, updatedCustomer, updatedTransactions } = await res.json();
+
+      const { repayment, updatedCustomer, updatedTransactions } =
+        await res.json();
 
       dispatch(addRepayment(repayment));
       dispatch(updateCustomerDetails(updatedCustomer));
-      
+
       // Update any individual transactions that got paid off by this generic payment
       if (updatedTransactions && updatedTransactions.length > 0) {
         // We import updateTransaction from dataSlice at top of file
-        updatedTransactions.forEach(tx => dispatch(updateTransaction(tx)));
+        updatedTransactions.forEach((tx) => dispatch(updateTransaction(tx)));
       }
 
       toast.success("وەرگرتنی پارە بەسەرکەوتوویی پاشەکەوتکرا");
@@ -143,7 +156,10 @@ export default function Customers() {
               onChange={(e) => setSearchTerm(e.target.value)}
               className="py-2.5 pr-10 pl-4 w-full bg-surface border border-border rounded-lg text-text-main focus:border-primary focus:outline-none placeholder:text-text-muted"
             />
-            <Search className="absolute left-3 top-3 text-text-muted" size={18} />
+            <Search
+              className="absolute left-3 top-3 text-text-muted"
+              size={18}
+            />
           </div>
           <button
             onClick={() => setIsModalOpen(true)}
@@ -158,6 +174,7 @@ export default function Customers() {
       <CustomerGrid
         filteredCustomers={filteredCustomers}
         handleDelete={handleDelete}
+        deletingId={deletingId}
         onPayDebt={(c) => {
           setSelectedDebtCustomer(c);
           setIsPayDebtOpen(true);

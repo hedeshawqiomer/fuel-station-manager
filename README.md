@@ -1,28 +1,13 @@
-## note for development in one terminal npm run dev 
-## in another terminal npm run electron
-# React + Vite
+# Fuel POS
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Enterprise-grade Fuel POS SaaS built on Next.js App Router, Prisma (PostgreSQL), React, Redux Toolkit, and Tailwind CSS.
 
-Currently, two official plugins are available:
+## Development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Run the app:
 
-## React Compiler
+1. npm run dev
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Project State
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
-
-## Fuel Station Management System
-
-A professional desktop application designed for managing gas station operations, financials, and customer debts.
-
-- 🛠 **Tech Stack:** Built with **Electron**, **React**, **Redux Toolkit**, and **Tailwind CSS**.
-- 📊 **Dashboard:** Real-time visualization of daily income, debts, and fuel quantities (Liters/Barrels).
-- 💰 **Transaction Management:** Dedicated modules for **Delivered (Cash)** and **Loans (Credit)** with status tracking (Paid, Partial, Unpaid).
-- ⚡ **High Performance:** Optimized data processing using memoization to handle large datasets without lag.
-- 🎨 **UI/UX:** Modern Dark Mode interface with responsive grid layouts and intuitive navigation.
+The authoritative state document is PROJECT_STATE.md. Use it for current architecture, feature status, and known gaps.

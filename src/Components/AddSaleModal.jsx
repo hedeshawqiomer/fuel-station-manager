@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from "react";
 import { useSelector } from "react-redux";
 import { X, Calculator, User, Plus, AlertCircle, Package } from "lucide-react";
+import Spinner from "./ui/Spinner";
 import { toast } from "sonner";
 import { inputBaseClass } from "./ui/inputStyles";
 import { CustomSelect } from "./ui/CustomSelect";
@@ -15,9 +16,9 @@ const DarkModeAutofillFix = () => (
     input:-webkit-autofill:focus, 
     input:-webkit-autofill:active {
       -webkit-box-shadow: 0 0 0 1000px #151515 inset !important;
-      -webkit-text-fill-color: white !important;
+      -webkit-text-fill-color: hsl(var(--text-main)) !important;
       transition: background-color 5000s ease-in-out 0s;
-      caret-color: white !important;
+      caret-color: hsl(var(--text-main)) !important;
     }
   `}</style>
 );
@@ -43,6 +44,7 @@ const AddSaleForm = ({
     paidAmount: "",
     note: "",
   });
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const uniqueFuels = useMemo(() => {
     const names = prices.map((p) => p.product || p.fuelType);
@@ -104,6 +106,18 @@ const AddSaleForm = ({
         } else {
           next.paidAmount = value;
         }
+      } else if (field === "paymentStatus") {
+        next.paymentStatus = value;
+        if (value === "paid" || value === "full_paid") {
+          next.paidAmount = prev.totalPrice;
+        } else if (value === "not_paid") {
+          next.paidAmount = 0;
+        } else if (value === "partial") {
+          const val = Number(prev.paidAmount || 0);
+          if (val > prev.totalPrice) {
+            next.paidAmount = prev.totalPrice;
+          }
+        }
       } else {
         next[field] = value;
       }
@@ -140,13 +154,18 @@ const AddSaleForm = ({
           next.paymentStatus === "full_paid"
         ) {
           next.paidAmount = calculatedTotal;
+        } else if (next.paymentStatus === "partial") {
+          const val = Number(next.paidAmount || 0);
+          if (val > calculatedTotal) {
+            next.paidAmount = calculatedTotal;
+          }
         }
       }
       return next;
     });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     try {
       if (!formData.customer) return toast.error("تکایە کڕیار هەڵبژێرە");
@@ -160,6 +179,9 @@ const AddSaleForm = ({
           "ناتوانیت داواکارییەکە جێبەجێ بکەیت. بڕی داواکراو زۆرترە لە کۆگا!",
         );
       }
+
+      if (isSubmitting) return;
+      setIsSubmitting(true);
 
       const selectedCustomerObj = customers.find(
         (c) => c.name === formData.customer,
@@ -202,10 +224,14 @@ const AddSaleForm = ({
         note: formData.note,
       };
 
-      onSave(newTx);
-      onClose();
+      const ok = await onSave(newTx);
+      if (ok !== false) {
+        onClose();
+      }
     } catch (err) {
       toast.error("هەڵەیەک ڕوویدا: " + err.message);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -220,8 +246,9 @@ const AddSaleForm = ({
             <Plus size={20} className="text-primary" /> زیادکردنی فرۆشتن
           </h5>
           <button
-            onClick={onClose}
-            className="text-text-muted hover:text-text-main p-1 hover:bg-surface-hover rounded-lg"
+            onClick={!isSubmitting ? onClose : undefined}
+            disabled={isSubmitting}
+            className="text-text-muted hover:text-text-main p-1 hover:bg-surface-hover rounded-lg disabled:opacity-50"
           >
             <X size={24} />
           </button>
@@ -415,17 +442,25 @@ const AddSaleForm = ({
 
         <div className="p-4 border-t border-border bg-surface rounded-b-xl flex gap-3">
           <button
-            onClick={onClose}
-            className="flex-1 bg-surface-active hover:bg-surface-hover text-white font-bold py-3 px-6 rounded-xl border border-border"
+            onClick={!isSubmitting ? onClose : undefined}
+            disabled={isSubmitting}
+            className="flex-1 bg-surface-active hover:bg-surface-hover text-text-main font-bold py-3 px-6 rounded-xl border border-border disabled:opacity-50"
           >
             داخستن
           </button>
           <button
             onClick={handleSubmit}
-            disabled={isOverselling}
-            className={`flex-[2] py-3 px-6 rounded-xl shadow-lg font-bold transition-all ${isOverselling ? "bg-gray-600 text-gray-400 cursor-not-allowed opacity-50" : "btn-primary active:scale-95"}`}
+            disabled={isOverselling || isSubmitting}
+            className={`flex-[2] py-3 px-6 rounded-xl shadow-lg font-bold transition-all flex items-center justify-center gap-2 ${isOverselling || isSubmitting ? "bg-gray-600 text-gray-400 cursor-not-allowed opacity-50" : "btn-primary active:scale-95"}`}
           >
-            پاشەکەوتکردن
+            {isSubmitting ? (
+              <>
+                <Spinner size={18} />
+                چاوەڕێ بکە...
+              </>
+            ) : (
+              "پاشەکەوتکردن"
+            )}
           </button>
         </div>
       </div>

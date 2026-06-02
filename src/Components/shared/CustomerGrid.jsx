@@ -1,7 +1,14 @@
 import React from "react";
 import { Users, Phone, Trash2 } from "lucide-react";
+import Spinner from "../ui/Spinner";
 
-export default function CustomerGrid({ filteredCustomers, handleDelete, onPayDebt, onViewHistory }) {
+export default function CustomerGrid({
+  filteredCustomers,
+  handleDelete,
+  deletingId,
+  onPayDebt,
+  onViewHistory,
+}) {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       {filteredCustomers.length === 0 ? (
@@ -29,7 +36,7 @@ export default function CustomerGrid({ filteredCustomers, handleDelete, onPayDeb
                   <Users size={20} />
                 </div>
                 <div>
-                  <h3 
+                  <h3
                     className="font-bold text-lg text-text-main cursor-pointer hover:text-primary transition-colors"
                     onClick={() => onViewHistory(c)}
                   >
@@ -59,7 +66,7 @@ export default function CustomerGrid({ filteredCustomers, handleDelete, onPayDeb
                 {hasDebt && (
                   <button
                     onClick={() => onPayDebt(c)}
-                    className="text-emerald-500 hover:text-white bg-emerald-500/10 hover:bg-emerald-500 p-2 px-3 rounded-lg transition-all text-xs font-bold w-full text-center"
+                    className="text-emerald-500 hover:text-text-main bg-emerald-500/10 hover:bg-emerald-500 p-2 px-3 rounded-lg transition-all text-xs font-bold w-full text-center"
                     title="دانەوەی قەرز (پارەدان)"
                   >
                     پارەدان
@@ -68,17 +75,22 @@ export default function CustomerGrid({ filteredCustomers, handleDelete, onPayDeb
                 <div className="flex gap-2 w-full">
                   <button
                     onClick={() => onViewHistory(c)}
-                    className="text-blue-400 hover:text-white bg-blue-500/10 hover:bg-blue-500 p-2 flex-1 rounded-lg transition-all text-xs font-bold flex items-center justify-center"
+                    className="text-blue-400 hover:text-text-main bg-blue-500/10 hover:bg-blue-500 p-2 flex-1 rounded-lg transition-all text-xs font-bold flex items-center justify-center"
                     title="مێژوو (History)"
                   >
                     مێژوو
                   </button>
                   <button
                     onClick={() => handleDelete(c.id)}
-                    className="text-text-muted hover:text-red-500 hover:bg-red-500/10 p-2 rounded-lg transition-all flex items-center justify-center bg-surface-active"
+                    disabled={deletingId === c.id}
+                    className="text-text-muted hover:text-red-500 hover:bg-red-500/10 p-2 rounded-lg transition-all flex items-center justify-center bg-surface-active disabled:opacity-50"
                     title="سڕینەوە (Delete)"
                   >
-                    <Trash2 size={16} />
+                    {deletingId === c.id ? (
+                      <Spinner size={16} />
+                    ) : (
+                      <Trash2 size={16} />
+                    )}
                   </button>
                 </div>
               </div>

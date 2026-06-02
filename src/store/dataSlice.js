@@ -30,14 +30,17 @@ const dataSlice = createSlice({
       state.purchaseOrders = action.payload.purchaseOrders || [];
       state.supplierPayments = action.payload.supplierPayments || [];
     },
-    
+
     // --- PHASE 4: UPDATE CUSTOMER PROFILE LIVE ---
     updateCustomerDetails: (state, action) => {
       const index = state.customers.findIndex(
         (c) => c.id === action.payload.id,
       );
       if (index !== -1) {
-        state.customers[index] = { ...state.customers[index], ...action.payload };
+        state.customers[index] = {
+          ...state.customers[index],
+          ...action.payload,
+        };
       }
     },
 
@@ -51,8 +54,12 @@ const dataSlice = createSlice({
         dateUnix: action.payload.dateUnix || getUnixTimestamp(),
         paymentStatus: normalizePaymentStatus(
           action.payload.paymentStatus || action.payload.status,
-          action.payload.paidAmount !== undefined ? action.payload.paidAmount : action.payload.paid,
-          action.payload.totalAmount !== undefined ? action.payload.totalAmount : action.payload.total,
+          action.payload.paidAmount !== undefined
+            ? action.payload.paidAmount
+            : action.payload.paid,
+          action.payload.totalAmount !== undefined
+            ? action.payload.totalAmount
+            : action.payload.total,
         ),
       };
 
@@ -71,16 +78,24 @@ const dataSlice = createSlice({
       );
       if (index !== -1) {
         const oldTx = state.transactions[index];
-        const newPaid = action.payload.paidAmount !== undefined ? action.payload.paidAmount : action.payload.paid;
-        const newTotal = action.payload.totalAmount !== undefined ? action.payload.totalAmount : action.payload.total;
-        
+        const newPaid =
+          action.payload.paidAmount !== undefined
+            ? action.payload.paidAmount
+            : action.payload.paid;
+        const newTotal =
+          action.payload.totalAmount !== undefined
+            ? action.payload.totalAmount
+            : action.payload.total;
+
         state.transactions[index] = {
           ...oldTx,
           ...action.payload,
           total: newTotal !== undefined ? newTotal : oldTx.total,
           paid: newPaid !== undefined ? newPaid : oldTx.paid,
           paymentStatus: normalizePaymentStatus(
-            action.payload.paymentStatus || action.payload.status || oldTx.paymentStatus,
+            action.payload.paymentStatus ||
+              action.payload.status ||
+              oldTx.paymentStatus,
             newPaid !== undefined ? newPaid : oldTx.paid,
             newTotal !== undefined ? newTotal : oldTx.total,
           ),
@@ -90,6 +105,10 @@ const dataSlice = createSlice({
 
     addCustomer: (state, action) => {
       state.customers.unshift(action.payload);
+    },
+
+    setCustomers: (state, action) => {
+      state.customers = action.payload || [];
     },
 
     // --- SAAS FIX: SOFT DELETE / SAFE DELETE ---
@@ -113,18 +132,28 @@ const dataSlice = createSlice({
       state.suppliers.unshift(action.payload);
     },
     updateSupplier: (state, action) => {
-      const index = state.suppliers.findIndex((s) => s.id === action.payload.id);
+      const index = state.suppliers.findIndex(
+        (s) => s.id === action.payload.id,
+      );
       if (index !== -1) {
-        state.suppliers[index] = { ...state.suppliers[index], ...action.payload };
+        state.suppliers[index] = {
+          ...state.suppliers[index],
+          ...action.payload,
+        };
       }
     },
     addPurchaseOrder: (state, action) => {
       state.purchaseOrders.unshift(action.payload);
     },
     updatePurchaseOrder: (state, action) => {
-      const index = state.purchaseOrders.findIndex((p) => p.id === action.payload.id);
+      const index = state.purchaseOrders.findIndex(
+        (p) => p.id === action.payload.id,
+      );
       if (index !== -1) {
-        state.purchaseOrders[index] = { ...state.purchaseOrders[index], ...action.payload };
+        state.purchaseOrders[index] = {
+          ...state.purchaseOrders[index],
+          ...action.payload,
+        };
       }
     },
     addSupplierPayment: (state, action) => {
@@ -138,6 +167,7 @@ export const {
   addTransaction,
   updateTransaction,
   addCustomer,
+  setCustomers,
   deleteCustomer,
   updatePrices,
   updateCustomerDetails,

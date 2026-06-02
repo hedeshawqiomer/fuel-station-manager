@@ -18,7 +18,8 @@
   }
 
   /* Show only the printable section */
-  #printable-receipt, #printable-receipt * {
+  #printable-receipt,
+  #printable-receipt * {
     visibility: visible;
   }
 
@@ -41,49 +42,52 @@
   }
 }
 
-
 /* --- 1. DEFINE YOUR THEME COLORS HERE --- */
 @layer base {
   :root {
-    /* LIGHT MODE (High Contrast) */
-    --background: 220 15% 90%;     /* #E2E4E8 - Visible Gray Background */
-    --surface: 0 0% 100%;          /* #ffffff - Pure White Cards */
-    --surface-hover: 220 15% 96%;  /* #F1F3F5 */
-    --surface-active: 220 15% 88%; /* #DDE0E4 */
-    --border: 220 13% 82%;         /* #CFD3D8 - Stronger borders */
-    --border-light: 220 15% 92%;   /* #EBEDF0 */
-    --primary: 142 76% 36%;        /* #16a34a - Green-600 */
-    --primary-hover: 142 76% 29%;
-    --text-main: 0 0% 0%;          /* #000000 - Pure Black */
-    --text-muted: 0 0% 0%;         /* #000000 - Pure Black (No Gray per user request) */
-    --text-inverse: 0 0% 100%;     /* #ffffff */
+    /* LIGHT MODE (Premium POS) */
+    --background: 40 33% 94%; /* #F6F1E8 - Warm Beige */
+    --surface: 0 0% 100%; /* #ffffff */
+    --surface-hover: 40 30% 92%; /* #F1E9DD */
+    --surface-active: 40 25% 88%; /* #E8DDCF */
+    --border: 38 18% 78%; /* #D4C8B8 */
+    --border-light: 40 24% 88%; /* #E8DDCF */
+    --primary: 142 72% 32%; /* #15803D - Green */
+    --primary-hover: 142 72% 26%;
+    --text-main: 24 10% 10%; /* #1C1914 - Near Black */
+    --text-muted: 24 8% 28%; /* #4A433A - Warm Slate */
+    --text-inverse: 0 0% 100%; /* #ffffff */
   }
 
   .dark {
     /* DARK MODE */
-    --background: 0 0% 0%;         /* #000000 */
-    --surface: 0 0% 9%;            /* #151515 */
-    --surface-hover: 0 0% 12%;     /* #1e1e1e */
-    --surface-active: 0 0% 15%;    /* #262626 */
-    --border: 0 0% 20%;            /* #333333 */
-    --border-light: 0 0% 27%;      /* #444444 */
-    --primary: 84 100% 50%;        /* #b6ff00 - Keeping Neon for Dark Mode */
-    --primary-hover: 84 100% 45%;  /* #a3e600 */
-    --text-main: 0 0% 100%;        /* #ffffff */
-    --text-muted: 215 16% 65%;     /* #9ca3af */
-    --text-inverse: 0 0% 0%;       /* #000000 */
+    --background: 0 0% 0%; /* #000000 */
+    --surface: 0 0% 9%; /* #151515 */
+    --surface-hover: 0 0% 12%; /* #1e1e1e */
+    --surface-active: 0 0% 15%; /* #262626 */
+    --border: 0 0% 20%; /* #333333 */
+    --border-light: 0 0% 27%; /* #444444 */
+    --primary: 84 100% 50%; /* #b6ff00 - Keeping Neon for Dark Mode */
+    --primary-hover: 84 100% 45%; /* #a3e600 */
+    --text-main: 0 0% 100%; /* #ffffff */
+    --text-muted: 215 16% 65%; /* #9ca3af */
+    --text-inverse: 0 0% 0%; /* #000000 */
   }
 
   body {
     background-color: hsl(var(--background));
-    /* Add a subtle top-right green glow in Light Mode only */
-    background-image: radial-gradient(circle at 100% 0%, hsla(var(--primary), 0.15) 0%, transparent 40%);
+    /* Soft warm glow for Light Mode */
+    background-image: radial-gradient(
+      circle at 100% 0%,
+      hsla(38, 85%, 65%, 0.18) 0%,
+      transparent 45%
+    );
     background-attachment: fixed; /* Keeps the gradient in place */
     color: hsl(var(--text-main));
     font-family: "Vazirmatn", sans-serif;
     @apply antialiased overflow-hidden;
   }
-  
+
   /* Remove gradient in dark mode */
   .dark body {
     background-image: none;

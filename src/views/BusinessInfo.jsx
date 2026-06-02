@@ -11,6 +11,7 @@ import {
   Edit2,
   X,
 } from "lucide-react";
+import Spinner from "../Components/ui/Spinner";
 import { toast } from "sonner";
 
 import { InfoItem } from "../Components/ui/InfoItem";
@@ -24,6 +25,7 @@ export default function BusinessInfo() {
 
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // 1. When clicking Edit, copy current Redux info to local form state
   const handleStartEditing = () => {
@@ -43,16 +45,19 @@ export default function BusinessInfo() {
       return toast.error("ناوی خاوەن کار پێویستە!");
     }
 
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+
     try {
       const res = await fetch("/api/auth/me", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData)
+        body: JSON.stringify(formData),
       });
       if (!res.ok) throw new Error("API failed");
-      
+
       const { user } = await res.json();
-      
+
       // Update Redux globally
       dispatch(updateUserInfo(user));
 
@@ -60,6 +65,8 @@ export default function BusinessInfo() {
       setIsEditing(false);
     } catch {
       toast.error("هەڵەیەک ڕوویدا لە نوێکردنەوە لە کلاود");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -159,6 +166,7 @@ export default function BusinessInfo() {
                   onChange={handleChange}
                   placeholder="ناو..."
                   autoFocus
+                  disabled={isSubmitting}
                 />
                 <InputField
                   label="پلە / ڕۆڵ"
@@ -167,6 +175,7 @@ export default function BusinessInfo() {
                   value={formData.role || ""}
                   onChange={handleChange}
                   placeholder="بەڕێوەبەر..."
+                  disabled={isSubmitting}
                 />
                 <InputField
                   label="ئیمەیڵ"
@@ -178,6 +187,7 @@ export default function BusinessInfo() {
                   placeholder="example@mail.com"
                   dir="ltr"
                   className="text-right"
+                  disabled={isSubmitting}
                 />
                 <InputField
                   label="ژمارەی مۆبایل"
@@ -188,6 +198,7 @@ export default function BusinessInfo() {
                   placeholder="0750..."
                   dir="ltr"
                   className="text-right"
+                  disabled={isSubmitting}
                 />
                 <div className="md:col-span-2">
                   <InputField
@@ -197,6 +208,7 @@ export default function BusinessInfo() {
                     value={formData.address || ""}
                     onChange={handleChange}
                     placeholder="شار، گەڕەک..."
+                    disabled={isSubmitting}
                   />
                 </div>
               </div>
@@ -204,16 +216,27 @@ export default function BusinessInfo() {
               <div className="pt-8 border-t border-border flex justify-center gap-9">
                 <button
                   type="button"
-                  onClick={handleCancel}
-                  className="px-6 py-3 rounded-xl border border-border text-text-muted hover:text-text-main hover:bg-surface-active font-bold text-sm transition-all flex items-center gap-2"
+                  onClick={!isSubmitting ? handleCancel : undefined}
+                  disabled={isSubmitting}
+                  className="px-6 py-3 rounded-xl border border-border text-text-muted hover:text-text-main hover:bg-surface-active font-bold text-sm transition-all flex items-center gap-2 disabled:opacity-50"
                 >
                   <X size={18} /> پاشگەزبوونەوە
                 </button>
                 <button
                   type="submit"
-                  className="btn-primary py-3 px-8 rounded-xl flex items-center gap-2 shadow-lg shadow-primary/10 hover:shadow-primary/20"
+                  disabled={isSubmitting}
+                  className="btn-primary py-3 px-8 rounded-xl flex items-center gap-2 shadow-lg shadow-primary/10 hover:shadow-primary/20 disabled:opacity-50"
                 >
-                  <Save size={18} /> پاشەکەوتکردن
+                  {isSubmitting ? (
+                    <>
+                      <Spinner size={18} />
+                      چاوەڕێ بکە...
+                    </>
+                  ) : (
+                    <>
+                      <Save size={18} /> پاشەکەوتکردن
+                    </>
+                  )}
                 </button>
               </div>
             </form>

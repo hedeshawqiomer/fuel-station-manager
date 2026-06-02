@@ -35,3 +35,6 @@ release/
 *.dmg
 *.zip
 /src/generated/prisma
+
+# Next.js
+.next/

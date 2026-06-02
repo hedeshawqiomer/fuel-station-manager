@@ -82,41 +82,62 @@ export async function DELETE(req) {
 
     const { id } = await req.json();
 
-    // 1. Check if the customer has any transactions
-    const txCount = await prisma.transaction.count({
-      where: { customerId: id },
+    const customer = await prisma.customer.findFirst({
+      where: { id, businessId: session.businessId },
+      select: { id: true, balanceIqd: true },
     });
 
-    if (txCount > 0) {
-      // 2. SCENARIO A: Has history -> SOFT DELETE (Archive)
-      await prisma.customer.update({
-        where: {
-          id: id,
-          businessId: session.businessId,
-        },
-        data: {
-          isArchived: true,
-        },
-      });
-      // Toast says: "Archived because they have previous transactions"
+    if (!customer) {
       return NextResponse.json(
-        { message: "کڕیارەکە ئەرشیف کرا چونکە مامەڵەی پێشووی هەیە" },
-        { status: 200 },
-      );
-    } else {
-      // 3. SCENARIO B: No history -> HARD DELETE (Completely destroy)
-      await prisma.customer.delete({
-        where: {
-          id: id,
-          businessId: session.businessId,
-        },
-      });
-      // Toast says: "Completely deleted"
-      return NextResponse.json(
-        { message: "کڕیارەکە بەتەواوی سڕایەوە" },
-        { status: 200 },
+        { message: "Customer not found" },
+        { status: 404 },
       );
     }
+
+    const balanceIqd = Number(customer.balanceIqd || 0);
+    if (balanceIqd > 0) {
+      return NextResponse.json(
+        { message: "ناتوانیت بیسڕیتەوە، قەرزی ماوە هەیە" },
+        { status: 400 },
+      );
+    }
+
+    // 1. Check if the customer has any transactions
+    const txCount = await prisma.transaction.count({
+      where: {
+        customerId: id,
+        businessId: session.businessId,
+      },
+    });
+    await prisma.$transaction(async (tx) => {
+      if (txCount > 0) {
+        await tx.transaction.deleteMany({
+          where: {
+            customerId: id,
+            businessId: session.businessId,
+          },
+        });
+      }
+
+      await tx.repayment.deleteMany({
+        where: {
+          customerId: id,
+          businessId: session.businessId,
+        },
+      });
+
+      await tx.customer.delete({
+        where: {
+          id: id,
+          businessId: session.businessId,
+        },
+      });
+    });
+
+    return NextResponse.json(
+      { message: "کڕیارەکە و هەموو پەیوەندیدارەکان سڕایەوە" },
+      { status: 200 },
+    );
   } catch (error) {
     console.error("Customers DELETE Error:", error);
     return NextResponse.json(

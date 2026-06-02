@@ -1,20 +1,29 @@
 import React, { useState } from "react";
 import { Plus, X, Save } from "lucide-react";
+import Spinner from "../ui/Spinner";
 
 export default function AddCustomerModal({ isOpen, onClose, onSave }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    onSave({ name, phone }, () => {
-      // Callback to clear form
-      setName("");
-      setPhone("");
-      onClose();
-    });
+    if (isSubmitting) return;
+
+    setIsSubmitting(true);
+    try {
+      const ok = await onSave({ name, phone });
+      if (ok !== false) {
+        setName("");
+        setPhone("");
+        onClose();
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -25,8 +34,9 @@ export default function AddCustomerModal({ isOpen, onClose, onSave }) {
             <Plus className="text-primary" size={24} /> زیادکردنی کڕیار
           </h3>
           <button
-            onClick={onClose}
-            className="text-text-muted hover:text-text-main transition-colors"
+            onClick={!isSubmitting ? onClose : undefined}
+            disabled={isSubmitting}
+            className="text-text-muted hover:text-text-main transition-colors disabled:opacity-50"
           >
             <X size={20} />
           </button>
@@ -44,6 +54,7 @@ export default function AddCustomerModal({ isOpen, onClose, onSave }) {
               onChange={(e) => setName(e.target.value)}
               className="w-full p-3 bg-surface border border-border rounded-lg text-text-main focus:border-primary focus:outline-none placeholder:text-text-muted"
               placeholder="ناوی سیانی..."
+              disabled={isSubmitting}
             />
           </div>
           <div>
@@ -57,21 +68,33 @@ export default function AddCustomerModal({ isOpen, onClose, onSave }) {
               className="w-full p-3 font-mono text-left bg-surface border border-border rounded-lg text-text-main focus:border-primary focus:outline-none placeholder:text-text-muted"
               placeholder="0750..."
               dir="ltr"
+              disabled={isSubmitting}
             />
           </div>
           <div className="flex gap-3 pt-4 border-t border-border mt-2">
             <button
               type="button"
-              onClick={onClose}
-              className="btn-secondary flex-1 py-3"
+              onClick={!isSubmitting ? onClose : undefined}
+              disabled={isSubmitting}
+              className="btn-secondary flex-1 py-3 disabled:opacity-50"
             >
               پاشگەزبوونەوە
             </button>
             <button
               type="submit"
-              className="btn-primary flex-1 py-3 flex justify-center items-center gap-2"
+              disabled={isSubmitting}
+              className="btn-primary flex-1 py-3 flex justify-center items-center gap-2 disabled:opacity-50"
             >
-              <Save size={18} /> زیادکردن
+              {isSubmitting ? (
+                <>
+                  <Spinner size={18} />
+                  چاوەڕێ بکە...
+                </>
+              ) : (
+                <>
+                  <Save size={18} /> زیادکردن
+                </>
+              )}
             </button>
           </div>
         </form>

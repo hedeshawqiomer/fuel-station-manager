@@ -14,17 +14,18 @@ const CustomerLedgerModal = ({ isOpen, onClose, customer }) => {
     const custRp = repayments.filter((r) => r.customerId === customer.id);
 
     // Normalize formatting
-    const txEvents = custTx.map((tx) => ({
-      id: `tx-${tx.id}`,
-      type: "SALE",
-      amount: Number(tx.totalAmount) - Number(tx.paidAmount),
-      dateUnix: Number(tx.dateUnix),
-      rawTimestamp: tx.dateUnix,
-      label: `کڕینی ${tx.qty} ${tx.unit} ${tx.fuel || ""}`,
-      isPositive: false,
-    }))
-    // Only show transactions that actually created debt (Unpaid or Partial)
-    .filter(tx => tx.amount > 0);
+    const txEvents = custTx
+      .map((tx) => ({
+        id: `tx-${tx.id}`,
+        type: "SALE",
+        amount: Number(tx.totalAmount) - Number(tx.paidAmount),
+        dateUnix: Number(tx.dateUnix),
+        rawTimestamp: tx.dateUnix,
+        label: `کڕینی ${tx.qty} ${tx.unit} ${tx.fuel || ""}`,
+        isPositive: false,
+      }))
+      // Only show transactions that actually created debt (Unpaid or Partial)
+      .filter((tx) => tx.amount > 0);
 
     const rpEvents = custRp.map((rp) => ({
       id: `rp-${rp.id}`,
@@ -48,11 +49,14 @@ const CustomerLedgerModal = ({ isOpen, onClose, customer }) => {
       dir="rtl"
     >
       <div className="bg-surface border border-border rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl animate-in zoom-in-95 duration-200">
-        <div className="flex justify-between items-center p-4 border-b border-border bg-surface text-white rounded-t-xl shrink-0">
+        <div className="flex justify-between items-center p-4 border-b border-border bg-surface text-text-main rounded-t-xl shrink-0">
           <h5 className="font-bold flex items-center gap-2 text-emerald-400">
             <History size={20} /> مێژووی قەرز و مامەڵەکان - {customer.name}
           </h5>
-          <button onClick={onClose} className="text-gray-400 hover:text-white">
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-text-main"
+          >
             <X size={24} />
           </button>
         </div>
@@ -93,9 +97,13 @@ const CustomerLedgerModal = ({ isOpen, onClose, customer }) => {
                   </div>
                   <div>
                     <h4 className="font-bold text-sm text-text-main">
-                      {event.isPositive ? "پارەدان (کاش)" : "وەرگرتنی سووتەمەنی"}
+                      {event.isPositive
+                        ? "پارەدان (کاش)"
+                        : "وەرگرتنی سووتەمەنی"}
                     </h4>
-                    <p className="text-xs text-text-muted mt-1">{event.label}</p>
+                    <p className="text-xs text-text-muted mt-1">
+                      {event.label}
+                    </p>
                     <p className="text-[10px] text-text-muted mt-1 opacity-70">
                       {new Date(event.dateUnix).toLocaleString("en-GB")}
                     </p>

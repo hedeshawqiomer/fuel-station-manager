@@ -9,11 +9,11 @@ import {
   TrendingUp,
   Truck,
   Package,
-  Loader2,
 } from "lucide-react";
+import Spinner from "./ui/Spinner";
 
 const inputClass =
-  "w-full bg-surface border border-border rounded-lg p-3 text-white text-sm focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none transition-all placeholder:text-gray-600";
+  "w-full bg-surface border border-border rounded-lg p-3 text-text-main text-sm focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none transition-all placeholder:text-gray-600";
 const labelClass = "text-text-muted text-xs mb-1.5 block font-medium";
 
 // Wrapper
@@ -22,7 +22,7 @@ const ModalWrapper = ({
   title,
   icon: Icon,
   children,
-  titleColor = "text-white",
+  titleColor = "text-text-main",
   isSubmitting,
 }) => (
   <div
@@ -37,7 +37,7 @@ const ModalWrapper = ({
         <button
           onClick={!isSubmitting ? onClose : undefined}
           disabled={isSubmitting}
-          className="text-gray-400 hover:text-white disabled:opacity-50 transition-colors"
+          className="text-gray-400 hover:text-text-main disabled:opacity-50 transition-colors"
         >
           <X size={24} />
         </button>
@@ -55,6 +55,7 @@ export function AddModal({ isOpen, onClose, onAdd }) {
 
 const AddModalForm = ({ onClose, onAdd }) => {
   const prices = useSelector((state) => state.data.prices);
+  const suppliers = useSelector((state) => state.data.suppliers || []);
   const existingProducts = [...new Set(prices.map((p) => p.product))];
 
   const [formData, setFormData] = useState({
@@ -63,9 +64,15 @@ const AddModalForm = ({ onClose, onAdd }) => {
     price: "",
     costPrice: "",
     initialStock: "",
+    supplierId: "",
+    paidAmount: "",
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const initialStockNum = Number(formData.initialStock || 0);
+  const costPriceNum = Number(formData.costPrice || 0);
+  const totalCost = initialStockNum > 0 ? initialStockNum * costPriceNum : 0;
+  const minUpfront = totalCost > 0 ? Math.ceil(totalCost * 0.3) : 0;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -75,6 +82,7 @@ const AddModalForm = ({ onClose, onAdd }) => {
       price: Number(formData.price),
       costPrice: Number(formData.costPrice),
       initialStock: Number(formData.initialStock),
+      paidAmount: Number(formData.paidAmount),
     });
     setIsSubmitting(false);
   };
@@ -188,12 +196,63 @@ const AddModalForm = ({ onClose, onAdd }) => {
           </div>
         </div>
 
+        {initialStockNum > 0 && (
+          <div className="bg-surface-active/30 p-4 rounded-xl border border-border/50 space-y-4">
+            <div>
+              <label className={labelClass}>دابینکەر (Supplier)</label>
+              <select
+                value={formData.supplierId}
+                onChange={(e) =>
+                  setFormData({ ...formData, supplierId: e.target.value })
+                }
+                className={inputClass}
+                disabled={isSubmitting}
+                required
+              >
+                <option value="">هەڵبژێرە...</option>
+                {suppliers.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className={labelClass}>
+                بڕی پێدراو (Paid Upfront - IQD)
+              </label>
+              <input
+                type="number"
+                value={formData.paidAmount}
+                onChange={(e) => {
+                  const val = Number(e.target.value || 0);
+                  const capped = totalCost > 0 ? Math.min(val, totalCost) : val;
+                  setFormData({
+                    ...formData,
+                    paidAmount: capped === 0 ? "" : String(capped),
+                  });
+                }}
+                placeholder="0"
+                className={`${inputClass} border-emerald-500/30 focus:border-emerald-500 text-emerald-400 font-mono`}
+                disabled={isSubmitting}
+              />
+              <div className="mt-2 text-[11px] text-text-muted">
+                کۆی گشتی تێچوو: {totalCost.toLocaleString()} IQD
+              </div>
+              <div className="mt-1 text-[11px] text-text-muted">
+                کەمترین پێدانی پێشەکی (30%): {minUpfront.toLocaleString()} IQD
+              </div>
+            </div>
+          </div>
+        )}
+
         <button
           type="submit"
           disabled={isSubmitting}
           className="btn-primary w-full py-3 mt-4 shadow-lg hover:scale-[1.02] transition-transform flex justify-center items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
         >
-          {isSubmitting ? <Loader2 size={18} className="animate-spin" /> : null}
+          {isSubmitting ? <Spinner size={18} /> : null}
           {isSubmitting ? "چاوەڕێ بکە..." : "زیادکردن"}
         </button>
       </form>
@@ -263,7 +322,7 @@ const RenewModalForm = ({
               <Droplet size={20} />
             </div>
             <div>
-              <h4 className="text-white font-bold text-sm">
+              <h4 className="text-text-main font-bold text-sm">
                 {data.product} - {data.brand}
               </h4>
               <span className="text-text-muted text-xs">
@@ -310,18 +369,15 @@ const RenewModalForm = ({
             disabled={isSubmitting}
             className="flex-1 bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/20 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <Trash2 size={18} /> سڕینەوە
+            {isSubmitting ? <Spinner size={18} /> : <Trash2 size={18} />}
+            {isSubmitting ? "چاوەڕێ بکە..." : "سڕینەوە"}
           </button>
           <button
             onClick={handleUpdate}
             disabled={isSubmitting}
             className="flex-[2] btn-primary py-3 rounded-xl shadow-lg flex items-center justify-center gap-2 hover:scale-[1.02] transition-transform disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
           >
-            {isSubmitting ? (
-              <Loader2 size={18} className="animate-spin" />
-            ) : (
-              <RefreshCw size={18} />
-            )}
+            {isSubmitting ? <Spinner size={18} /> : <RefreshCw size={18} />}
             {isSubmitting ? "چاوەڕێ بکە..." : "نوێکردنەوە"}
           </button>
         </div>
@@ -338,12 +394,12 @@ export function RefillModal({ isOpen, onClose, data, onRefill }) {
 
 const RefillModalForm = ({ onClose, data, onRefill }) => {
   const suppliers = useSelector((state) => state.data.suppliers || []);
-  
+
   const [amount, setAmount] = useState("");
   const [supplierId, setSupplierId] = useState("");
   const [unitCost, setUnitCost] = useState(data.unitCostIQD || "");
   const [paidAmount, setPaidAmount] = useState("");
-  
+
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const totalCost = Number(amount) * Number(unitCost);
@@ -355,15 +411,15 @@ const RefillModalForm = ({ onClose, data, onRefill }) => {
       alert("کۆمپانیا هەڵبژێرە"); // Select supplier
       return;
     }
-    
+
     if (numAmount > 0) {
       setIsSubmitting(true);
       await onRefill({
-        id: data.id, 
+        id: data.id,
         addedStock: numAmount,
         supplierId,
         unitCost: Number(unitCost),
-        paidAmount: Number(paidAmount)
+        paidAmount: Number(paidAmount),
       });
       setIsSubmitting(false);
     }
@@ -380,14 +436,14 @@ const RefillModalForm = ({ onClose, data, onRefill }) => {
       <div className="space-y-4 text-sm">
         <div className="bg-surface-active/50 border border-border rounded-xl p-4 flex justify-between items-center">
           <div>
-            <h4 className="text-white font-bold">
+            <h4 className="text-text-main font-bold">
               {data.product} - {data.brand}
             </h4>
             <span className="text-text-muted text-xs">کۆگای ئێستا:</span>
           </div>
           <div className="bg-surface px-3 py-1.5 rounded border border-border flex items-center gap-2">
             <Package size={14} className="text-primary" />
-            <span className="text-white font-mono font-bold">
+            <span className="text-text-main font-mono font-bold">
               {data.currentStock?.toLocaleString() || 0} لیتر
             </span>
           </div>
@@ -403,8 +459,10 @@ const RefillModalForm = ({ onClose, data, onRefill }) => {
             required
           >
             <option value="">هەڵبژێرە...</option>
-            {suppliers.map(s => (
-              <option key={s.id} value={s.id}>{s.name}</option>
+            {suppliers.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
             ))}
           </select>
         </div>
@@ -437,7 +495,9 @@ const RefillModalForm = ({ onClose, data, onRefill }) => {
         <div className="bg-surface-active p-3 rounded-xl border border-border mt-2">
           <div className="flex justify-between text-sm mb-3">
             <span className="text-text-muted">کۆی گشتی تێچوو:</span>
-            <span className="text-white font-bold">{totalCost.toLocaleString()} IQD</span>
+            <span className="text-text-main font-bold">
+              {totalCost.toLocaleString()} IQD
+            </span>
           </div>
           <div>
             <label className={labelClass}>بڕی پێدراو (Paid Upfront)</label>
@@ -451,9 +511,9 @@ const RefillModalForm = ({ onClose, data, onRefill }) => {
             />
           </div>
           {remainingDebt > 0 && paidAmount !== "" && (
-             <div className="mt-2 text-xs text-red-400 text-center font-bold">
-               دەچێتە سەر قەرز: {remainingDebt.toLocaleString()} IQD
-             </div>
+            <div className="mt-2 text-xs text-red-400 text-center font-bold">
+              دەچێتە سەر قەرز: {remainingDebt.toLocaleString()} IQD
+            </div>
           )}
         </div>
 
@@ -461,16 +521,16 @@ const RefillModalForm = ({ onClose, data, onRefill }) => {
           <button
             onClick={onClose}
             disabled={isSubmitting}
-            className="flex-1 bg-surface-active hover:bg-surface-hover text-white py-3 rounded-xl font-bold border border-border transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex-1 bg-surface-active hover:bg-surface-hover text-text-main py-3 rounded-xl font-bold border border-border transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             پاشگەزبوونەوە
           </button>
           <button
             onClick={handleRefill}
             disabled={isSubmitting || !amount || !supplierId}
-            className="flex-[2] bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white py-3 rounded-xl shadow-lg font-bold flex items-center justify-center gap-2 hover:scale-[1.02] transition-all"
+            className="flex-[2] bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-text-main py-3 rounded-xl shadow-lg font-bold flex items-center justify-center gap-2 hover:scale-[1.02] transition-all"
           >
-            {isSubmitting ? <Loader2 size={18} className="animate-spin" /> : <Truck size={18} />}
+            {isSubmitting ? <Spinner size={18} /> : <Truck size={18} />}
             {isSubmitting ? "چاوەڕێ بکە..." : "وەرگرتنی ستۆک (PO)"}
           </button>
         </div>

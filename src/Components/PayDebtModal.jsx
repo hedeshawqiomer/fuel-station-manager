@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { X, HandCoins, User, AlertCircle, Loader2 } from "lucide-react";
+import { X, HandCoins, User, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { inputBaseClass } from "./ui/inputStyles";
+import Spinner from "./ui/Spinner";
 
 const PayDebtModal = ({ isOpen, onClose, customer, onSave }) => {
   if (!isOpen || !customer) return null;
@@ -37,14 +38,14 @@ const PayDebtModal = ({ isOpen, onClose, customer, onSave }) => {
       dir="rtl"
     >
       <div className="bg-surface border border-border rounded-xl w-full max-w-md shadow-2xl animate-in zoom-in-95 duration-200">
-        <div className="flex justify-between items-center p-4 border-b border-border bg-surface text-white rounded-t-xl">
+        <div className="flex justify-between items-center p-4 border-b border-border bg-surface text-text-main rounded-t-xl">
           <h5 className="font-bold flex items-center gap-2 text-emerald-400">
             <HandCoins size={20} /> دانەوەی قەرز (وەرگرتنی کاش)
           </h5>
           <button
             onClick={!isSubmitting ? onClose : undefined}
             disabled={isSubmitting}
-            className="text-gray-400 hover:text-white disabled:opacity-50"
+            className="text-gray-400 hover:text-text-main disabled:opacity-50"
           >
             <X size={24} />
           </button>
@@ -68,7 +69,8 @@ const PayDebtModal = ({ isOpen, onClose, customer, onSave }) => {
                 قەرزی ماوە
               </p>
               <div className="text-red-400 font-mono font-bold text-lg">
-                {Number(customer.balance).toLocaleString()} <span className="text-xs">IQD</span>
+                {Number(customer.balance).toLocaleString()}{" "}
+                <span className="text-xs">IQD</span>
               </div>
             </div>
           </div>
@@ -106,9 +108,9 @@ const PayDebtModal = ({ isOpen, onClose, customer, onSave }) => {
             <button
               type="submit"
               disabled={isSubmitting || !amount || Number(amount) <= 0}
-              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 mt-4 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:bg-emerald-600"
+              className="w-full bg-emerald-600 hover:bg-emerald-700 text-text-main font-bold py-3 rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 mt-4 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:bg-emerald-600"
             >
-              {isSubmitting ? <Loader2 size={18} className="animate-spin" /> : <HandCoins size={18} />}
+              {isSubmitting ? <Spinner size={18} /> : <HandCoins size={18} />}
               {isSubmitting ? "ئامادەکردن..." : "پاشەکەوتکردنی پارە"}
             </button>
           </form>

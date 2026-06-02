@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useDispatch } from "react-redux";
 import { useRouter } from "next/navigation";
 import { User, Lock, ArrowLeft, AlertCircle } from "lucide-react";
+import Spinner from "../../Components/ui/Spinner";
 import { login } from "../../store/authSlice";
 
 export default function Login() {
@@ -40,7 +41,6 @@ export default function Login() {
       // Success! Update Redux globally and redirect
       dispatch(login(data.user));
       router.push("/dashboard");
-      
     } catch (err) {
       setError("هەڵەیەک ڕوویدا لە پەیوەندیکردن بە سێرڤەر");
       setIsLoading(false);
@@ -125,12 +125,19 @@ export default function Login() {
               disabled={isLoading}
               className="btn-primary w-full py-3 mt-4 group flex items-center justify-center gap-2 shadow-lg shadow-primary/10 hover:shadow-primary/20 transition-all disabled:opacity-50"
             >
-              <span>{isLoading ? "چاوەڕێ بکە..." : "چوونەژوورەوە"}</span>
-              {!isLoading && (
-                <ArrowLeft
-                  size={18}
-                  className="group-hover:-translate-x-1 transition-transform"
-                />
+              {isLoading ? (
+                <>
+                  <Spinner size={18} />
+                  <span>چاوەڕێ بکە...</span>
+                </>
+              ) : (
+                <>
+                  <span>چوونەژوورەوە</span>
+                  <ArrowLeft
+                    size={18}
+                    className="group-hover:-translate-x-1 transition-transform"
+                  />
+                </>
               )}
             </button>
           </form>

@@ -1,6 +1,11 @@
 import React, { useState, useMemo } from "react";
 import { useSelector, useDispatch } from "react-redux";
-import { addTransaction, updateTransaction, updateCustomerDetails, addRepayment } from "../store/dataSlice";
+import {
+  addTransaction,
+  updateTransaction,
+  updateCustomerDetails,
+  addRepayment,
+} from "../store/dataSlice";
 import AddSaleModal from "../Components/AddSaleModal";
 import AlterLoanModal from "../Components/AlterLoanModal";
 import LoanStatsCards from "../Components/shared/LoanStatsCards";
@@ -110,7 +115,7 @@ export default function Loans() {
       if (!res.ok) {
         const errorData = await res.json();
         toast.error(errorData.message || "سێرڤەر وەڵامی نەدایەوە");
-        return;
+        return false;
       }
 
       const { sale } = await res.json();
@@ -118,9 +123,11 @@ export default function Loans() {
 
       dispatch(addTransaction(tx));
       toast.success("قەرزەکە بەتەواوی لە کلاود پاشەکەوتکرا کۆگاش کەمکرایەوە!");
+      return true;
     } catch (err) {
       console.error(err);
       toast.error("کێشەیەک ڕوویدا لە تۆڕەکە (سیستەمی کلاود)");
+      return false;
     }
   };
 
@@ -138,7 +145,7 @@ export default function Loans() {
       if (!res.ok) {
         const errorData = await res.json();
         toast.error(errorData.message || "هەڵەیەک ڕوویدا لە کلاود");
-        return;
+        return false;
       }
 
       const { repayment } = await res.json();
@@ -152,8 +159,10 @@ export default function Loans() {
       }
 
       toast.success("پارەدانی قەرزەکە بە سەرکەوتوویی لە کلاود نوێکرایەوە");
+      return true;
     } catch {
       toast.error("هەڵەیەک ڕوویدا لە کلاود");
+      return false;
     }
   };
 
@@ -204,5 +213,3 @@ export default function Loans() {
     </div>
   );
 }
-
-

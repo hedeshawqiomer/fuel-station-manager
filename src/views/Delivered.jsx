@@ -123,7 +123,7 @@ export default function Delivered() {
       if (!res.ok) {
         const errorData = await res.json();
         toast.error(errorData.message || "سێرڤەر وەڵامی نەدایەوە");
-        return;
+        return false;
       }
 
       const { sale } = await res.json();
@@ -131,8 +131,10 @@ export default function Delivered() {
 
       dispatch(addTransaction(tx));
       toast.success("فرۆشتنەکە لە سێرڤەری کلاود پاشەکەوتکرا کۆگاش کەمکرایەوە");
+      return true;
     } catch (err) {
       toast.error("هەڵەیەک ڕوویدا لە پاشەکەوتکردن لە کلاود");
+      return false;
     }
   };
 

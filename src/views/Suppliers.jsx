@@ -2,7 +2,11 @@ import React, { useState } from "react";
 import { useSelector } from "react-redux";
 import { Users, Plus, Search } from "lucide-react";
 import SupplierGrid from "../Components/shared/SupplierGrid";
-import { AddSupplierModal, PaySupplierModal, SupplierLedgerModal } from "../Components/SupplierModals";
+import {
+  AddSupplierModal,
+  PaySupplierModal,
+  SupplierLedgerModal,
+} from "../Components/SupplierModals";
 
 export default function Suppliers() {
   const suppliers = useSelector((state) => state.data.suppliers || []);
@@ -25,7 +29,9 @@ export default function Suppliers() {
             <Users size={24} />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-white">دابینکەرەکان (Accounts Payable)</h1>
+            <h1 className="text-2xl font-bold text-text-main">
+              دابینکەرەکان (Accounts Payable)
+            </h1>
             <p className="text-text-muted text-sm mt-1">
               بەڕێوەبردنی قەرزی پاڵاوگەکان و شۆفێرەکان
             </p>
@@ -41,7 +47,10 @@ export default function Suppliers() {
               onChange={(e) => setSearchTerm(e.target.value)}
               className="py-2.5 pr-10 pl-4 w-full bg-surface border border-border rounded-lg text-text-main focus:border-primary focus:outline-none placeholder:text-text-muted"
             />
-            <Search className="absolute left-3 top-3 text-text-muted" size={18} />
+            <Search
+              className="absolute left-3 top-3 text-text-muted"
+              size={18}
+            />
           </div>
           <button
             onClick={() => setIsModalOpen(true)}
