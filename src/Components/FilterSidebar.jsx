@@ -11,6 +11,7 @@ import {
   X,
   Droplet,
   LayoutGrid,
+  Truck,
 } from "lucide-react";
 
 export default function FilterSidebar() {
@@ -130,6 +131,12 @@ export default function FilterSidebar() {
           label="تۆماری فرۆشتن"
           active={currentPage === "delivered"}
           onClick={() => dispatch(setPage("delivered"))}
+        />
+        <NavItem
+          icon={<Truck size={18} />}
+          label="کڕین و دابینکەرەکان"
+          active={currentPage === "purchaseOrders"}
+          onClick={() => dispatch(setPage("purchaseOrders"))}
         />
       </div>
 

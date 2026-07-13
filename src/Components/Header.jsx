@@ -132,11 +132,6 @@ export default function Header() {
                     label="بەڕێوەبردنی کڕیاران"
                   />
                   <MenuBtn
-                    onClick={() => handleNav("suppliers")}
-                    icon={Building2}
-                    label="دابینکەرەکان (Accounts Payable)"
-                  />
-                  <MenuBtn
                     onClick={() => handleNav("businessInfo")}
                     icon={Building2}
                     label="زانیاری بازرگانی"

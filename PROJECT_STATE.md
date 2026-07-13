@@ -25,7 +25,7 @@ This document is the authoritative, current state of the Fuel POS project. Use i
 - Phase 1-2 (Foundation): Complete
 - Phase 3 (Universal Inventory Engine): Complete
 - Phase 4 (Customer Debt Ledger): Complete
-- Phase 5 (Supplier + Purchase Ledger): Partial (see gaps)
+- Phase 5 (Supplier + Purchase Ledger): Complete
 
 ## Core Business Rules (Enforced)
 
@@ -45,8 +45,6 @@ This document is the authoritative, current state of the Fuel POS project. Use i
 
 ## Known Gaps and Partial Areas
 
-- Purchase Orders API is read-only (GET only). No POST/PUT/DELETE yet.
-- No dedicated Purchase Orders view file in src/views
 - Concurrency hardening for stock validation needs atomic guard
 - README and legacy improvement guide require alignment
 

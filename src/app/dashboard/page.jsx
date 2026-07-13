@@ -12,8 +12,8 @@ import PricesView from "../../views/Prices";
 import DeliveredView from "../../views/Delivered";
 import LoansView from "../../views/Loans";
 import CustomersView from "../../views/Customers";
-import SuppliersView from "../../views/Suppliers";
 import BusinessInfoView from "../../views/BusinessInfo";
+import PurchaseOrdersView from "../../views/PurchaseOrders";
 
 import { toggleSidebar } from "../../store/uiSlice";
 import { setInitialData } from "../../store/dataSlice";
@@ -182,7 +182,7 @@ export default function SaaSApplicationLayout() {
           {currentPage === "loans" && <LoansView />}
           {currentPage === "delivered" && <DeliveredView />}
           {currentPage === "customers" && <CustomersView />}
-          {currentPage === "suppliers" && <SuppliersView />}
+          {currentPage === "purchaseOrders" && <PurchaseOrdersView />}
           {currentPage === "businessInfo" && <BusinessInfoView />}
         </main>
       </div>

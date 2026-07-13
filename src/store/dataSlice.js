@@ -156,6 +156,11 @@ const dataSlice = createSlice({
         };
       }
     },
+    deletePurchaseOrder: (state, action) => {
+      state.purchaseOrders = state.purchaseOrders.filter(
+        (p) => p.id !== action.payload
+      );
+    },
     addSupplierPayment: (state, action) => {
       state.supplierPayments.unshift(action.payload);
     },
@@ -176,6 +181,7 @@ export const {
   updateSupplier,
   addPurchaseOrder,
   updatePurchaseOrder,
+  deletePurchaseOrder,
   addSupplierPayment,
 } = dataSlice.actions;
 
