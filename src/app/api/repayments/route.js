@@ -64,18 +64,26 @@ export async function POST(req) {
         data: { balanceIqd: { decrement: amount } },
       });
 
-      // 3. FIFO Allocation - Distribute the payment to specific transactions
+      // 3. FIFO or Specific Allocation
       let remainingAmount = amount;
       const updatedTransactions = [];
 
-      // Find all unpaid/partial transactions for this customer, oldest first
-      const unpaidTxs = await tx.transaction.findMany({
-        where: { 
-          customerId: data.customerId,
-          paymentStatus: { in: ["not_paid", "partial"] }
-        },
-        orderBy: { dateUnix: "asc" }
-      });
+      let unpaidTxs = [];
+      if (data.transactionId) {
+        const specificTx = await tx.transaction.findUnique({ where: { id: data.transactionId } });
+        if (specificTx && ["not_paid", "partial"].includes(specificTx.paymentStatus)) {
+          unpaidTxs = [specificTx];
+        }
+      } else {
+        // Find all unpaid/partial transactions for this customer, oldest first
+        unpaidTxs = await tx.transaction.findMany({
+          where: { 
+            customerId: data.customerId,
+            paymentStatus: { in: ["not_paid", "partial"] }
+          },
+          orderBy: { dateUnix: "asc" }
+        });
+      }
 
       for (const t of unpaidTxs) {
         if (remainingAmount <= 0) break;

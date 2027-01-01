@@ -6,6 +6,7 @@ const uiSlice = createSlice({
     filter: "All",
     isSidebarOpen: true,
     currentPage: "dashboard", // <--- Added this (Default Page)
+    isAddSupplierOpen: false,
   },
   reducers: {
     setPage: (state, action) => {
@@ -15,6 +16,10 @@ const uiSlice = createSlice({
     },
     setFilter: (state, action) => {
       state.filter = action.payload;
+      state.isSidebarOpen = false;
+    },
+    setAddSupplierOpen: (state, action) => {
+      state.isAddSupplierOpen = action.payload;
     },
     toggleSidebar: (state) => {
       state.isSidebarOpen = !state.isSidebarOpen;
@@ -25,6 +30,11 @@ const uiSlice = createSlice({
   },
 });
 
-export const { setPage, setFilter, toggleSidebar, closeSidebar } =
-  uiSlice.actions;
+export const {
+  setPage,
+  setFilter,
+  setAddSupplierOpen,
+  toggleSidebar,
+  closeSidebar,
+} = uiSlice.actions;
 export default uiSlice.reducer;

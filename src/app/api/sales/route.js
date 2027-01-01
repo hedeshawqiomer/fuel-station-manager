@@ -104,7 +104,11 @@ export async function POST(req) {
     }
 
     const safePaidAmount = Number(data.paidAmount || data.paid || 0);
-    const totalCalc = Number(product.unitPriceIqd || 0) * litersToDeduct;
+    const effectiveUnitPrice =
+      data.unitPrice !== undefined && Number(data.unitPrice) > 0
+        ? Number(data.unitPrice)
+        : Number(product.unitPriceIqd || 0);
+    const totalCalc = Math.round(effectiveUnitPrice * litersToDeduct);
 
     const result = await prisma.$transaction(async (tx) => {
       const sale = await tx.transaction.create({
@@ -115,10 +119,11 @@ export async function POST(req) {
           fuelProductId: data.fuelProductId,
           quantity: safeQuantity,
           unit: incomingUnit,
-          unitPrice: Number(product.unitPriceIqd || 0),
+          unitPrice: effectiveUnitPrice,
           unitCost: Number(product.unitCostIqd || 0),
           totalAmount: totalCalc,
           paidAmount: safePaidAmount,
+          note: data.note || null,
           paymentStatus: (() => {
             if (safePaidAmount >= totalCalc) return "full_paid";
             if (safePaidAmount > 0) return "partial";

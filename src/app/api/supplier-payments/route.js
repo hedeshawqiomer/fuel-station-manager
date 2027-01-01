@@ -60,17 +60,25 @@ export async function POST(req) {
         data: { balanceIqd: { decrement: amount } },
       });
 
-      // 3. FIFO Allocation - Distribute the payment to specific unpaid PurchaseOrders
+      // 3. FIFO or Specific Allocation
       let remainingAmount = amount;
       const updatedPurchaseOrders = [];
 
-      const unpaidPOs = await tx.purchaseOrder.findMany({
-        where: { 
-          supplierId: data.supplierId,
-          paymentStatus: { in: ["not_paid", "partial"] }
-        },
-        orderBy: { dateUnix: "asc" }
-      });
+      let unpaidPOs = [];
+      if (data.purchaseOrderId) {
+        const specificPO = await tx.purchaseOrder.findUnique({ where: { id: data.purchaseOrderId } });
+        if (specificPO && ["not_paid", "partial"].includes(specificPO.paymentStatus)) {
+          unpaidPOs = [specificPO];
+        }
+      } else {
+        unpaidPOs = await tx.purchaseOrder.findMany({
+          where: { 
+            supplierId: data.supplierId,
+            paymentStatus: { in: ["not_paid", "partial"] }
+          },
+          orderBy: { dateUnix: "asc" }
+        });
+      }
 
       for (const po of unpaidPOs) {
         if (remainingAmount <= 0) break;

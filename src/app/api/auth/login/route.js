@@ -10,7 +10,7 @@ export async function POST(req) {
 
     if (!email || !password) {
       return NextResponse.json(
-        { message: "Email and password are required" },
+        { message: "تکایە ئیمەیڵ و وشەی تێپەڕ بنووسە" },
         { status: 400 }
       );
     }
@@ -23,14 +23,14 @@ export async function POST(req) {
 
     if (!user) {
       return NextResponse.json(
-        { message: "Invalid email or password" },
+        { message: "ئیمەیڵ یان وشەی تێپەڕ هەڵەیە" },
         { status: 401 }
       );
     }
 
     if (!user.isActive) {
       return NextResponse.json(
-        { message: "Your account has been deactivated. Please contact support." },
+        { message: "هەژمارەکەت ناچالاک کراوە، تکایە پەیوەندی بە بەڕێوەبەرەوە بکە" },
         { status: 403 }
       );
     }
@@ -39,7 +39,7 @@ export async function POST(req) {
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
     if (!isPasswordValid) {
       return NextResponse.json(
-        { message: "Invalid email or password" },
+        { message: "ئیمەیڵ یان وشەی تێپەڕ هەڵەیە" },
         { status: 401 }
       );
     }
@@ -52,7 +52,7 @@ export async function POST(req) {
     
     return NextResponse.json(
       { 
-        message: "Login successful", 
+        message: "چوونەژوورەوە سەرکەوتوو بوو", 
         user: userProfile 
       },
       { status: 200 }
@@ -60,7 +60,7 @@ export async function POST(req) {
   } catch (error) {
     console.error("Login Error:", error);
     return NextResponse.json(
-      { message: "Internal server error" },
+      { message: "کێشەیەک لە سێرڤەر ڕوویدا، تکایە پەیوەندی ئینتەرنێت بپشکنە یان دواتر هەوڵبدەرەوە" },
       { status: 500 }
     );
   }
