@@ -58,6 +58,7 @@ export function AddPurchaseOrderModal({ isOpen, onClose, defaultSupplierId = "" 
     const paid = Number(toLatinDigits(formData.paidAmount));
 
     if (qty <= 0 || cost <= 0 || paid < 0) return toast.error("تکایە ژمارەی دروست داخڵ بکە");
+    if (paid > qty * cost) return toast.error("بڕی پارەی دراو ناتوانێت لە کۆی گشتی زیاتر بێت");
     if (!formData.supplierId || !formData.fuelProductId) return toast.error("تکایە بەرهەم و دابینکەر هەڵبژێرە");
 
     setIsSubmitting(true);
@@ -93,14 +94,16 @@ export function AddPurchaseOrderModal({ isOpen, onClose, defaultSupplierId = "" 
 
       // Optimistically update supplier debt in Redux
       const totalCost = qty * cost;
-      if (totalCost > paid) {
-         const sup = suppliers.find(s => s.id === formData.supplierId);
-         if (sup) {
-           dispatch(updateSupplier({ id: sup.id, balanceIqd: sup.balanceIqd + (totalCost - paid) }));
-         }
+      const sup = suppliers.find(s => s.id === formData.supplierId);
+      if (totalCost > paid && sup) {
+         dispatch(updateSupplier({ id: sup.id, balanceIqd: sup.balanceIqd + (totalCost - paid) }));
       }
 
-      toast.success("کڕینەکە بەسەرکەوتوویی تۆمارکرا");
+      const remaining = Math.max(0, totalCost - paid);
+      const statusLabel = remaining === 0 ? "کاش" : paid > 0 ? "بەشێک" : "قەرز";
+      toast.success(`کڕین لە ${sup?.name || "دابینکەر"} تۆمارکرا`, {
+        description: `بڕ: ${qty.toLocaleString()} لیتر ${prod?.product || ""} • کۆی گشتی: ${totalCost.toLocaleString()} IQD • ماوە: ${remaining.toLocaleString()} IQD (${statusLabel})`,
+      });
       onClose();
     } catch (err) {
       toast.error(err.message || "کێشەیەک ڕوویدا لە تۆمارکردندا");
@@ -112,6 +115,13 @@ export function AddPurchaseOrderModal({ isOpen, onClose, defaultSupplierId = "" 
   return (
     <ModalWrapper onClose={onClose} title="زیادکردنی کڕینی نوێ" icon={PackagePlus} isSubmitting={isSubmitting}>
       <form onSubmit={handleSubmit} className="space-y-4">
+        {(() => {
+          const totalCost = Number(formData.quantity || 0) * Number(formData.unitCost || 0);
+          const paid = Number(formData.paidAmount || 0);
+          const remaining = Math.max(0, totalCost - paid);
+          
+          return (
+            <>
         <div>
           <label className="text-sm text-text-muted mb-1 block">دابینکەر (پاڵاوگە / شۆفێر)</label>
           <select
@@ -149,12 +159,20 @@ export function AddPurchaseOrderModal({ isOpen, onClose, defaultSupplierId = "" 
           </div>
         </div>
         <div>
-          <label className="text-sm text-text-muted mb-1 block">بڕی پارەی دراو (بە دینار)</label>
-          <input required type="number" value={formData.paidAmount} onChange={(e) => setFormData({ ...formData, paidAmount: e.target.value })} className={inputClass} disabled={isSubmitting} />
+          <label className="text-sm text-text-muted mb-1 block">بڕی پارەی دراو (بە دینار) - <span className="text-xs font-normal">کاش</span></label>
+          <input type="number" value={formData.paidAmount} onChange={(e) => setFormData({ ...formData, paidAmount: e.target.value })} className={inputClass} placeholder="0" disabled={isSubmitting} />
         </div>
-        <button type="submit" className="w-full btn-primary py-3 rounded-lg font-bold" disabled={isSubmitting}>
-          {isSubmitting ? <span className="flex items-center justify-center gap-2"><Spinner size={18} /> چاوەڕێ بکە...</span> : "تۆمارکردن"}
-        </button>
+          <div className="bg-surface-active/50 border border-border p-3 rounded-lg flex justify-between items-center text-sm">
+            <span className="text-text-muted">قەرزی ئەم کڕینە (IQD)</span>
+            <span className="font-bold font-mono text-red-400 text-lg">{remaining.toLocaleString()}</span>
+          </div>
+
+          <button type="submit" className="w-full btn-primary py-3 rounded-lg font-bold" disabled={isSubmitting}>
+            {isSubmitting ? <span className="flex items-center justify-center gap-2"><Spinner size={18} /> چاوەڕێ بکە...</span> : "تۆمارکردن"}
+          </button>
+            </>
+          );
+        })()}
       </form>
     </ModalWrapper>
   );
@@ -180,6 +198,7 @@ export function EditPurchaseOrderModal({ isOpen, onClose, po }) {
     const paid = Number(toLatinDigits(formData.paidAmount));
 
     if (qty <= 0 || cost <= 0 || paid < 0) return toast.error("تکایە ژمارەی دروست داخڵ بکە");
+    if (paid > qty * cost) return toast.error("بڕی پارەی دراو ناتوانێت لە کۆی گشتی زیاتر بێت");
 
     setIsSubmitting(true);
     try {
@@ -225,7 +244,7 @@ export function EditPurchaseOrderModal({ isOpen, onClose, po }) {
         </div>
         <div>
           <label className="text-sm text-text-muted mb-1 block">بڕی پارەی دراو</label>
-          <input required type="number" value={formData.paidAmount} onChange={(e) => setFormData({ ...formData, paidAmount: e.target.value })} className={inputClass} disabled={isSubmitting} />
+          <input type="number" value={formData.paidAmount} onChange={(e) => setFormData({ ...formData, paidAmount: e.target.value })} className={inputClass} placeholder="0" disabled={isSubmitting} />
         </div>
         <button type="submit" className="w-full btn-primary py-3 rounded-lg font-bold" disabled={isSubmitting}>
           {isSubmitting ? <span className="flex items-center justify-center gap-2"><Spinner size={18} /> چاوەڕێ بکە...</span> : "پاشەکەوتکردن"}

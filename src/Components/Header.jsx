@@ -81,7 +81,7 @@ export default function Header() {
               onClick={() => setIsOpen(!isOpen)}
               className={`flex items-center gap-3 pl-2 pr-4 py-1.5 rounded-full border transition-all duration-200 ${
                 isOpen
-                  ? "bg-surface-hover border-primary/50 shadow-[0_0_15px_rgba(182,255,0,0.1)]"
+                  ? "bg-surface-hover border-primary/50 shadow-sm"
                   : "bg-transparent border-transparent hover:bg-surface-hover hover:border-border"
               }`}
             >

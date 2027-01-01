@@ -171,6 +171,8 @@ const AddSaleForm = ({
       if (!formData.customer) return toast.error("تکایە کڕیار هەڵبژێرە");
       if (!formData.fuel || !formData.brand || !formData.unit)
         return toast.error("زانیاری سووتەمەنی تەواو نییە");
+      if (Number(formData.unitPrice) <= 0)
+        return toast.error("نرخی فرۆشتن هەڵەیە");
       if (Number(formData.quantity) <= 0)
         return toast.error("بڕی سووتەمەنی هەڵەیە");
 
@@ -333,13 +335,14 @@ const AddSaleForm = ({
                     </label>
                     <input
                       type="number"
+                      min="0"
                       value={formData.unitPrice}
                       onChange={(e) =>
                         handleChange("unitPrice", e.target.value)
                       }
                       className={inputBaseClass}
                       placeholder="0"
-                      disabled
+                      disabled={!formData.brand || isSubmitting}
                     />
                   </div>
                 </div>

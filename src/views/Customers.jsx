@@ -64,10 +64,10 @@ export default function Customers() {
       const { customer } = await res.json();
 
       dispatch(addCustomer(customer));
-      toast.success("کڕیار بە سەرکەوتوویی لە کلاود زیادکرا");
+      toast.success("کڕیار بە سەرکەوتوویی زیادکرا");
       return true;
     } catch (error) {
-      toast.error("کێشەیەک ڕوویدا لە کلاود");
+      toast.error("کێشەیەک ڕوویدا لە تۆمارکردندا");
       return false;
     }
   };
@@ -92,7 +92,7 @@ export default function Customers() {
             }
 
             dispatch(deleteCustomer(id));
-            toast.success("کڕیارەکە بە سەرکەوتوویی لە کلاود سڕایەوە");
+            toast.success("کڕیارەکە بە سەرکەوتوویی سڕایەوە");
           } catch (error) {
             toast.error(error.message || "ناتوانیت بیسڕیتەوە!");
           } finally {
@@ -128,10 +128,19 @@ export default function Customers() {
         updatedTransactions.forEach((tx) => dispatch(updateTransaction(tx)));
       }
 
-      toast.success("وەرگرتنی پارە بەسەرکەوتوویی پاشەکەوتکرا");
+      const customerName =
+        selectedDebtCustomer?.name || updatedCustomer?.name || "کڕیار";
+      const remaining = Math.max(
+        0,
+        Number(selectedDebtCustomer?.balance || 0) - Number(payload.amount || 0),
+      );
+      const statusLabel = remaining === 0 ? "تەواو درا" : "بەشێک ماوە";
+      toast.success(`وەرگرتنی قەرز لە ${customerName}`, {
+        description: `بڕی پێدراو: ${Number(payload.amount).toLocaleString()} IQD • قەرزی ماوە: ${remaining.toLocaleString()} IQD (${statusLabel})`,
+      });
       setIsPayDebtOpen(false);
     } catch (error) {
-      toast.error("هەڵەیەک ڕوویدا لە کلاود");
+      toast.error("هەڵەیەک ڕوویدا لە پاشەکەوتکردنی پارەدا");
     }
   };
 

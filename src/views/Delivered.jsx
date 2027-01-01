@@ -111,7 +111,9 @@ export default function Delivered() {
         fuelProductId: tx.fuelProductId,
         quantity: tx.qty,
         unit: tx.unit, // 👈 FIX: THIS SENDS "بەرمیل" TO THE BACKEND MATH ENGINE!
+        unitPrice: tx.price,
         paidAmount: tx.paid,
+        note: tx.note,
       };
 
       const res = await fetch("/api/sales", {
@@ -130,10 +132,15 @@ export default function Delivered() {
       tx.id = sale.id;
 
       dispatch(addTransaction(tx));
-      toast.success("فرۆشتنەکە لە سێرڤەری کلاود پاشەکەوتکرا کۆگاش کەمکرایەوە");
+      const remaining = Math.max(0, Number(tx.total || 0) - Number(tx.paid || 0));
+      const statusLabel =
+        remaining === 0 ? "کاش" : Number(tx.paid || 0) > 0 ? "بەشێک" : "قەرز";
+      toast.success(`فرۆشتن بۆ ${tx.customer} تۆمارکرا`, {
+        description: `بڕ: ${tx.qty} ${tx.unit} ${tx.fuel} • کۆی گشتی: ${Number(tx.total).toLocaleString()} IQD • ماوە: ${remaining.toLocaleString()} IQD (${statusLabel})`,
+      });
       return true;
     } catch (err) {
-      toast.error("هەڵەیەک ڕوویدا لە پاشەکەوتکردن لە کلاود");
+      toast.error("هەڵەیەک ڕوویدا لە پاشەکەوتکردنی فرۆشتنەکە");
       return false;
     }
   };

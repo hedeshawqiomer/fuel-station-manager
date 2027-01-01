@@ -3,7 +3,6 @@ import { useSelector, useDispatch } from "react-redux";
 import {
   addTransaction,
   updateTransaction,
-  updateCustomerDetails,
   addRepayment,
 } from "../store/dataSlice";
 import AddSaleModal from "../Components/AddSaleModal";
@@ -20,6 +19,7 @@ export default function Loans() {
   const transactions = useSelector((state) => state.data.transactions);
   const prices = useSelector((state) => state.data.prices);
   const filter = useSelector((state) => state.ui.filter);
+  const customers = useSelector((state) => state.data.customers || []);
 
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -103,7 +103,10 @@ export default function Loans() {
         customerId: tx.customerId,
         fuelProductId: tx.fuelProductId,
         quantity: tx.qty,
+        unit: tx.unit,
+        unitPrice: tx.price,
         paidAmount: tx.paid,
+        note: tx.note,
       };
 
       const res = await fetch("/api/sales", {
@@ -122,11 +125,16 @@ export default function Loans() {
       tx.id = sale.id;
 
       dispatch(addTransaction(tx));
-      toast.success("قەرزەکە بەتەواوی لە کلاود پاشەکەوتکرا کۆگاش کەمکرایەوە!");
+      const remaining = Math.max(0, Number(tx.total || 0) - Number(tx.paid || 0));
+      const statusLabel =
+        remaining === 0 ? "کاش" : Number(tx.paid || 0) > 0 ? "بەشێک" : "قەرز";
+      toast.success(`قەرزی نوێ بۆ ${tx.customer} تۆمارکرا`, {
+        description: `بڕ: ${tx.qty} ${tx.unit} ${tx.fuel} • کۆی گشتی: ${Number(tx.total).toLocaleString()} IQD • ماوە: ${remaining.toLocaleString()} IQD (${statusLabel})`,
+      });
       return true;
     } catch (err) {
       console.error(err);
-      toast.error("کێشەیەک ڕوویدا لە تۆڕەکە (سیستەمی کلاود)");
+      toast.error("کێشەیەک لە پەیوەندی بە سێرڤەرەوە ڕوویدا");
       return false;
     }
   };
@@ -144,7 +152,7 @@ export default function Loans() {
 
       if (!res.ok) {
         const errorData = await res.json();
-        toast.error(errorData.message || "هەڵەیەک ڕوویدا لە کلاود");
+        toast.error(errorData.message || "هەڵەیەک ڕوویدا لە نوێکردنەوەی قەرزدا");
         return false;
       }
 
@@ -158,10 +166,20 @@ export default function Loans() {
         dispatch(addRepayment(repayment));
       }
 
-      toast.success("پارەدانی قەرزەکە بە سەرکەوتوویی لە کلاود نوێکرایەوە");
+      const paidNow = repayment?.amount
+        ? Number(repayment.amount)
+        : Number(updatedTx.paid || 0);
+      const remaining = Math.max(
+        0,
+        Number(updatedTx.total || 0) - Number(updatedTx.paid || 0),
+      );
+      const statusLabel = remaining === 0 ? "تەواو درا" : "بەشێک ماوە";
+      toast.success(`دانەوەی قەرز بۆ ${updatedTx.customer}`, {
+        description: `بڕی پێدراو: ${paidNow.toLocaleString()} IQD • قەرزی ماوە: ${remaining.toLocaleString()} IQD (${statusLabel})`,
+      });
       return true;
     } catch {
-      toast.error("هەڵەیەک ڕوویدا لە کلاود");
+      toast.error("هەڵەیەک ڕوویدا لە نوێکردنەوەی قەرزدا");
       return false;
     }
   };

@@ -125,18 +125,30 @@ export function AddSupplierModal({ isOpen, onClose }) {
   );
 }
 
-export function PaySupplierModal({ isOpen, onClose, supplier }) {
+export function PaySupplierModal({
+  isOpen,
+  onClose,
+  supplier,
+  specificPO = null,
+}) {
   const dispatch = useDispatch();
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isOpen || !supplier) return null;
+  const maxAmount = specificPO
+    ? Number(specificPO.totalCost) - Number(specificPO.paidAmount)
+    : supplier.balanceIqd;
+  const cleanAmountTyped = Number(toLatinDigits(amount)) || 0;
+  const dynamicRemaining = Math.max(0, Number(maxAmount) - cleanAmountTyped);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     const cleanAmount = Number(toLatinDigits(amount));
     if (cleanAmount <= 0) return toast.error("بڕی پارەکە نادروستە");
+    if (cleanAmount > maxAmount)
+      return toast.error("بڕی پارە ناتوانێت لە قەرزەکە زیاتر بێت");
 
     setIsSubmitting(true);
     try {
@@ -147,6 +159,7 @@ export function PaySupplierModal({ isOpen, onClose, supplier }) {
           supplierId: supplier.id,
           amount: cleanAmount,
           note,
+          purchaseOrderId: specificPO ? specificPO.id : undefined,
         }),
       });
 
@@ -163,7 +176,11 @@ export function PaySupplierModal({ isOpen, onClose, supplier }) {
         );
       }
 
-      toast.success("پارەکە بە سەرکەوتوویی درا بە دابینکەر!");
+      const remaining = Math.max(0, Number(maxAmount) - cleanAmount);
+      const statusLabel = remaining === 0 ? "تەواو درا" : "بەشێک ماوە";
+      toast.success(`پارەدان بە ${supplier.name}`, {
+        description: `بڕی پێدراو: ${cleanAmount.toLocaleString()} IQD • قەرزی ماوە: ${remaining.toLocaleString()} IQD (${statusLabel})`,
+      });
       onClose();
     } catch {
       toast.error("کێشەیەک لە پێدانی پارەدا هەیە.");
@@ -181,10 +198,12 @@ export function PaySupplierModal({ isOpen, onClose, supplier }) {
     >
       <div className="bg-surface-active/50 border border-border p-4 rounded-xl mb-4 text-center">
         <span className="text-text-muted text-sm block">
-          کۆی قەرزی دابینکەر لەسەرمان
+          {specificPO
+            ? "بڕی قەرز بۆ ئەم کڕینە پاش پارەدان"
+            : "کۆی قەرزی دابینکەر پاش پارەدان"}
         </span>
         <span className="text-red-400 font-bold text-2xl font-mono">
-          {supplier.balanceIqd.toLocaleString()} IQD
+          {dynamicRemaining.toLocaleString()} IQD
         </span>
       </div>
 

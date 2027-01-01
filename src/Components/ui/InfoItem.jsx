@@ -7,7 +7,7 @@ const DynamicIcon = ({ icon: Icon, size, className }) => {
 
 export const InfoItem = ({ icon, label, value }) => (
   <div className="flex items-center gap-4 p-4 rounded-xl bg-surface-hover border border-border group hover:border-primary/30 transition-all duration-200">
-    <div className="w-10 h-10 rounded-full bg-surface-active flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-black transition-colors shrink-0 shadow-sm">
+    <div className="w-10 h-10 rounded-full bg-surface-active flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-colors shrink-0 shadow-sm">
       <DynamicIcon icon={icon} size={20} />
     </div>
     <div>

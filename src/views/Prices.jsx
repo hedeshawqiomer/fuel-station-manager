@@ -5,8 +5,8 @@ import {
   updateSupplier,
   addPurchaseOrder,
 } from "../store/dataSlice";
-import { AddModal, RenewModal, RefillModal } from "../Components/FuelModals";
-import { Plus } from "lucide-react";
+import { AddModal, RenewModal } from "../Components/FuelModals";
+import { Plus, AlertTriangle } from "lucide-react";
 import {
   toLatinDigits,
   normSpaces,
@@ -24,7 +24,6 @@ export default function Prices() {
   const [filter, setFilter] = useState("ALL");
   const [isAddOpen, setAddOpen] = useState(false);
   const [isRenewOpen, setRenewOpen] = useState(false);
-  const [isRefillOpen, setRefillOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
 
   const uniqueProducts = useMemo(() => {
@@ -37,12 +36,6 @@ export default function Prices() {
     const brand = normSpaces(formData.brand);
     const unit = "لیتر"; // 👈 STRICTLY HARDCODED TO LITER
     const price = Number(toLatinDigits(formData.price));
-    const costPrice = Number(toLatinDigits(formData.costPrice || "0"));
-    const initialStock = Number(toLatinDigits(formData.initialStock || "0"));
-    const supplierId = formData.supplierId;
-    const paidAmount = Number(toLatinDigits(formData.paidAmount || "0"));
-    const totalCost = initialStock > 0 ? initialStock * costPrice : 0;
-    const minUpfront = totalCost > 0 ? Math.ceil(totalCost * 0.3) : 0;
 
     if (price < 0 || isNaN(price)) return toast.error("نرخ هەڵەیە");
 
@@ -54,28 +47,12 @@ export default function Prices() {
     if (exists)
       return toast.error("ئەم بەرهەمە پێشتر هەیە؛ تکایە نوێکردنەوە بەکاربهێنە");
 
-    if (initialStock > 0 && !supplierId) {
-      return toast.error("تکایە دابینکەر هەڵبژێرە بۆ کۆگای سەرەتایی");
-    }
-
-    if (initialStock > 0 && totalCost <= 0) {
-      return toast.error("تکایە نرخی کڕین و بڕی ستۆک بە دروستی بنووسە");
-    }
-
-    if (initialStock > 0 && paidAmount > totalCost) {
-      return toast.error("بڕی پێدراو نابێت زیاتر بێت لە کۆی گشتی");
-    }
-
-    if (initialStock > 0 && paidAmount > 0 && paidAmount < minUpfront) {
-      return toast.error("بڕی پێدراو نابێت کەمتر بێت لە %30");
-    }
-
     try {
       const dbPayload = {
         fuelType: product,
         brand: brand,
         unitPriceIqd: price,
-        unitCostIqd: costPrice,
+        unitCostIqd: 0,
         unit: unit,
         currentStock: 0,
       };
@@ -95,44 +72,17 @@ export default function Prices() {
         brand: dbProduct.brand,
         unit: dbProduct.unit,
         unitPriceIQD: Number(dbProduct.unitPriceIqd),
-        unitCostIQD: Number(dbProduct.unitCostIqd || 0),
-        currentStock: Number(dbProduct.currentStock || 0),
+        unitCostIQD: 0,
+        currentStock: 0,
       };
-
-      if (initialStock > 0) {
-        const stockRes = await fetch("/api/products/stock", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id: dbProduct.id,
-            addedStock: initialStock,
-            supplierId,
-            unitCost: costPrice,
-            paidAmount: paidAmount,
-          }),
-        });
-
-        if (!stockRes.ok) throw new Error("API Stock Error");
-
-        const { product: updatedProduct, purchaseOrder } =
-          await stockRes.json();
-
-        newItem = {
-          ...newItem,
-          currentStock: Number(updatedProduct.currentStock || 0),
-          unitCostIQD: Number(updatedProduct.unitCostIqd || 0),
-        };
-
-        if (purchaseOrder) {
-          dispatch(addPurchaseOrder(purchaseOrder));
-        }
-      }
 
       dispatch(updatePrices([...prices, newItem]));
       setAddOpen(false);
-      toast.success("بەرهەم لە کلاود زیادکرا");
+      toast.success(`بەرهەمی ${product} (${brand}) زیادکرا`, {
+        description: `نرخی فرۆشتن: ${price.toLocaleString()} IQD`,
+      });
     } catch {
-      toast.error("کێشەیەک ڕوویدا لە کلاود");
+      toast.error("کێشەیەک ڕوویدا لە زیادکردنی بەرهەمدا");
     }
   };
 
@@ -184,73 +134,46 @@ export default function Prices() {
 
       dispatch(updatePrices(newItems));
       setRenewOpen(false);
-      toast.success("نرخ لە کلاود نوێکرایەوە");
+      const prodName = updatedItem.product || selectedItem?.product || "";
+      const brandName = updatedItem.brand || selectedItem?.brand || "";
+      const label = brandName ? `${prodName} (${brandName})` : prodName;
+      toast.success(`نرخی ${label} نوێکرایەوە`, {
+        description: `نرخی نوێ: ${Number(safePrice).toLocaleString()} IQD`,
+      });
     } catch (err) {
-      toast.error("کێشەیەک ڕوویدا لە پەیوەندی بە کلاودەوە");
+      toast.error("کێشەیەک ڕوویدا لە نوێکردنەوەی نرخدا");
     }
   };
 
-  const handleDelete = async (itemToDelete) => {
-    if (!window.confirm("دڵنیایت لە سڕینەوەی ئەم بەرهەمە لە کلاود؟")) return;
-    try {
-      const res = await fetch("/api/products", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: itemToDelete.id }),
-      });
-      if (!res.ok) throw new Error("API Error");
-      const newItems = prices.filter((item) => item.id !== itemToDelete.id);
-      dispatch(updatePrices(newItems));
-      setRenewOpen(false);
-      toast.success("سڕایەوە بەتەواوی لە کلاود!");
-    } catch (e) {
-      toast.error("ئەم بەرهەمە مامەڵەی هەیە، ناتوانیت بیسڕیتەوە!");
-    }
-  };
-
-  const handleRefill = async (payload) => {
-    try {
-      const res = await fetch("/api/products/stock", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      if (!res.ok) throw new Error("API Error");
-      const { product, purchaseOrder } = await res.json();
-
-      const newItems = prices.map((item) =>
-        item.id === payload.id
-          ? {
-              ...item,
-              currentStock: Number(product.currentStock),
-              unitCostIQD: Number(product.unitCostIqd), // update the cost basis live!
-            }
-          : item,
-      );
-
-      dispatch(updatePrices(newItems));
-
-      // Update Accounts Payable state
-      if (purchaseOrder) {
-        dispatch(addPurchaseOrder(purchaseOrder));
-      }
-
-      setRefillOpen(false);
-      toast.success("وەرگیرا و وەسڵ تۆمارکرا 🚚");
-
-      // Silently refresh global data to sync supplier debts
-      fetch("/api/suppliers")
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.suppliers) {
-            d.suppliers.forEach((s) => dispatch(updateSupplier(s)));
+  const handleDelete = (itemToDelete) => {
+    const productName = `${itemToDelete.product} (${itemToDelete.brand})`;
+    toast(`دڵنیایت لە سڕینەوەی "${productName}"؟`, {
+      action: {
+        label: "بەڵێ، بیسڕەوە",
+        onClick: async () => {
+          try {
+            const res = await fetch("/api/products", {
+              method: "DELETE",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id: itemToDelete.id }),
+            });
+            if (!res.ok) throw new Error("API Error");
+            const newItems = prices.filter((item) => item.id !== itemToDelete.id);
+            dispatch(updatePrices(newItems));
+            setRenewOpen(false);
+            toast.success(`بەرهەمی "${productName}" سڕایەوە`);
+          } catch (e) {
+            toast.error(`ناتوانیت "${productName}" بسڕیتەوە چونکە مامەڵەی هەیە!`);
           }
-        });
-    } catch (e) {
-      toast.error("کێشەیەک ڕوویدا لە کاتی وەرگرتنی ستۆک");
-    }
+        },
+      },
+      cancel: { label: "نەخێر" },
+      duration: 5000,
+      icon: <AlertTriangle className="text-amber-500" size={20} />,
+    });
   };
+
+
 
   const filteredItems = prices.filter(
     (item) => filter === "ALL" || item.product === filter,
@@ -290,19 +213,6 @@ export default function Prices() {
           data={selectedItem}
           onUpdate={handleUpdate}
           onDelete={handleDelete}
-          onOpenRefill={() => {
-            setRenewOpen(false);
-            setRefillOpen(true);
-          }}
-        />
-      )}
-
-      {selectedItem && (
-        <RefillModal
-          isOpen={isRefillOpen}
-          onClose={() => setRefillOpen(false)}
-          data={selectedItem}
-          onRefill={handleRefill}
         />
       )}
     </div>

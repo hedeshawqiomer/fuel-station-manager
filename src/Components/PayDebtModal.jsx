@@ -4,12 +4,19 @@ import { toast } from "sonner";
 import { inputBaseClass } from "./ui/inputStyles";
 import Spinner from "./ui/Spinner";
 
-const PayDebtModal = ({ isOpen, onClose, customer, onSave }) => {
+const PayDebtModal = ({ isOpen, onClose, customer, onSave, specificTransaction = null }) => {
   if (!isOpen || !customer) return null;
 
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const maxAmount = specificTransaction 
+     ? (Number(specificTransaction.totalAmount || specificTransaction.total || 0) - Number(specificTransaction.paidAmount || specificTransaction.paid || 0))
+     : Number(customer?.balance || 0);
+
+  const cleanAmountTyped = Number(amount) || 0;
+  const dynamicRemaining = Math.max(0, Number(maxAmount) - cleanAmountTyped);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -19,7 +26,7 @@ const PayDebtModal = ({ isOpen, onClose, customer, onSave }) => {
       return toast.error("تکایە بڕێکی دروست بنووسە");
     }
 
-    if (numAmount > customer.balance) {
+    if (numAmount > maxAmount) {
       return toast.error("بڕی پارە ناتوانێت لە قەرزەکە زیاتر بێت");
     }
 
@@ -28,6 +35,7 @@ const PayDebtModal = ({ isOpen, onClose, customer, onSave }) => {
       customerId: customer.id,
       amount: numAmount,
       note: note.trim(),
+      transactionId: specificTransaction ? specificTransaction.id : undefined
     });
     setIsSubmitting(false);
   };
@@ -66,10 +74,10 @@ const PayDebtModal = ({ isOpen, onClose, customer, onSave }) => {
             </div>
             <div className="text-left">
               <p className="text-text-muted text-[10px] uppercase font-bold mb-0.5">
-                قەرزی ماوە
+                {specificTransaction ? "بڕی قەرز بۆ ئەم پسوڵەیە پاش پارەدان" : "قەرزی ماوە پاش پارەدان"}
               </p>
               <div className="text-red-400 font-mono font-bold text-lg">
-                {Number(customer.balance).toLocaleString()}{" "}
+                {dynamicRemaining.toLocaleString()}{" "}
                 <span className="text-xs">IQD</span>
               </div>
             </div>

@@ -184,28 +184,32 @@ const Dashboard = () => {
           value={dailyTotalMoney}
           suffix="IQD"
           icon={DollarSign}
-          color="text-primary"
+          color="text-text-muted"
+          valueColor="text-text-main"
         />
         <StatCard
           title="قازانجی گشتی"
           value={dailyTotalProfit}
           suffix="IQD"
           icon={PieChart}
-          color="text-emerald-500"
+          color="text-primary"
+          valueColor="text-text-main"
         />
         <StatCard
           title="ڕێژەی قازانج"
           value={profitMarginPercent}
           suffix="%"
           icon={Percent}
-          color="text-indigo-400"
+          color="text-text-muted"
+          valueColor="text-text-main"
         />
         <StatCard
           title="قەرزەکان"
           value={dailyTotalDebt}
           suffix="IQD"
           icon={BookOpen}
-          color="text-amber-500"
+          color="text-[#F59E0B]"
+          valueColor="text-[#F59E0B]"
         />
         <FuelStatsCard fuelStats={fuelStats} />
       </div>

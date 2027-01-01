@@ -70,7 +70,7 @@ const TransactionDetailsModal = ({ isOpen, onClose, transaction }) => {
 
   return (
     <div
-      className="fixed inset-0 z-[1070] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 text-right font-sans overflow-y-auto"
+      className="fixed inset-0 z-[1070] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 text-right overflow-y-auto"
       dir="rtl"
       onClick={onClose}
     >
@@ -114,11 +114,11 @@ const TransactionDetailsModal = ({ isOpen, onClose, transaction }) => {
               {/* Payment Summary Box */}
               <div className="bg-surface-active border border-border rounded-xl overflow-hidden">
                 {/* Total */}
-                <div className="flex justify-between items-center p-3 bg-primary/5 border-b border-border">
-                  <span className="text-text-muted font-bold text-sm">
+                <div className="flex justify-between items-center p-3.5 bg-primary/5 border-b border-border">
+                  <span className="text-text-muted font-bold text-base">
                     کۆی گشتی
                   </span>
-                  <span className="text-lg font-black text-text-main font-mono tracking-tight">
+                  <span className="text-xl font-black text-text-main font-mono tracking-tight">
                     {totalAmount.toLocaleString()}{" "}
                     <span className="text-xs text-primary font-bold">
                       IQD
@@ -127,8 +127,8 @@ const TransactionDetailsModal = ({ isOpen, onClose, transaction }) => {
                 </div>
 
                 {/* Paid */}
-                <div className="flex justify-between items-center p-3 text-sm border-b border-border">
-                  <span className="text-text-muted">بڕی دراو</span>
+                <div className="flex justify-between items-center p-3.5 text-[15px] border-b border-border">
+                  <span className="text-text-muted font-medium">بڕی دراو</span>
                   <span
                     className={`font-mono font-bold ${
                       paidAmount > 0 ? "text-emerald-400" : "text-text-muted"
@@ -140,7 +140,7 @@ const TransactionDetailsModal = ({ isOpen, onClose, transaction }) => {
 
                 {/* Remaining */}
                 {remainingAmount > 0 ? (
-                  <div className="flex justify-between items-center p-3 text-sm bg-red-500/10">
+                  <div className="flex justify-between items-center p-3.5 text-[15px] bg-red-500/10">
                     <span className="text-red-400 font-bold flex items-center gap-2">
                       ماوە (قەرز)
                     </span>
@@ -149,27 +149,27 @@ const TransactionDetailsModal = ({ isOpen, onClose, transaction }) => {
                     </span>
                   </div>
                 ) : (
-                  <div className="flex justify-between items-center p-3 text-sm bg-emerald-500/5">
-                    <span className="text-emerald-500 font-bold text-xs">
+                  <div className="flex justify-between items-center p-3.5 text-sm bg-emerald-500/5">
+                    <span className="text-emerald-500 font-bold text-sm">
                       هەمووی دراوە (پاککراوەتەوە)
                     </span>
-                    <Wallet size={16} className="text-emerald-500" />
+                    <Wallet size={18} className="text-emerald-500" />
                   </div>
                 )}
               </div>
 
               {/* Note Section (COMPACT VERSION) */}
-              <div className="bg-surface-hover p-3 rounded-xl border border-border relative min-h-[80px]">
-                <div className="absolute -top-2.5 right-4 bg-surface-active px-2 py-0.5 text-[10px] text-text-muted border border-border rounded flex items-center gap-1">
-                  <StickyNote size={10} /> تێبینی (Note)
+              <div className="bg-surface-hover p-4 rounded-xl border border-border relative min-h-[88px]">
+                <div className="absolute -top-3 right-4 bg-surface-active px-2.5 py-0.5 text-xs font-semibold text-text-muted border border-border rounded flex items-center gap-1.5">
+                  <StickyNote size={12} /> تێبینی (Note)
                 </div>
                 <div className="mt-2">
                   {transaction.note ? (
-                    <p className="text-text-main text-sm leading-relaxed break-words whitespace-pre-wrap text-start">
+                    <p className="text-text-main text-[15px] leading-relaxed break-words whitespace-pre-wrap text-start">
                       {transaction.note}
                     </p>
                   ) : (
-                    <div className="flex items-center justify-center text-text-muted text-xs italic py-2">
+                    <div className="flex items-center justify-center text-text-muted text-sm py-2">
                       هیچ تێبینییەک نییە
                     </div>
                   )}
@@ -184,47 +184,49 @@ const TransactionDetailsModal = ({ isOpen, onClose, transaction }) => {
                 <div className="w-16 h-16 bg-gradient-to-b from-surface-hover to-surface-active rounded-full flex items-center justify-center mx-auto mb-3 border border-border shadow-inner">
                   <User size={32} className="text-text-muted" />
                 </div>
-                <h2 className="text-xl font-bold text-text-main mb-1">
+                <h2 className="text-xl font-bold text-text-main mb-1.5">
                   {transaction.customer}
                 </h2>
-                <div className="flex items-center justify-center gap-2 text-xs text-text-muted">
-                  <span className="flex items-center gap-1 bg-surface px-2 py-1 rounded border border-border">
-                    <Calendar size={12} /> {transaction.date}
+                <div className="flex items-center justify-center gap-2 text-sm text-text-muted">
+                  <span className="flex items-center gap-1.5 bg-surface px-2.5 py-1 rounded border border-border">
+                    <Calendar size={14} /> {transaction.date}
                   </span>
                 </div>
               </div>
 
               {/* Info Grid */}
               <div className="grid grid-cols-2 gap-3">
-                <div className="bg-surface-active p-3 rounded-xl border border-border flex flex-col items-center justify-center text-center">
-                  <span className="text-text-muted text-[10px] mb-1 flex items-center gap-1">
-                    <Droplet size={10} /> سووتەمەنی
+                <div className="bg-surface-active p-3.5 rounded-xl border border-border flex flex-col items-center justify-center text-center">
+                  <span className="text-text-muted text-xs font-semibold mb-1.5 flex items-center gap-1">
+                    <Droplet size={12} /> سووتەمەنی
                   </span>
-                  <div className="font-bold text-text-main text-sm">
+                  <div className="font-bold text-text-main text-base">
                     {transaction.fuel}
-                    <span className="text-text-muted text-[10px] block">
+                    <span className="text-text-muted text-xs font-medium block mt-0.5">
                       ({transaction.brand})
                     </span>
                   </div>
                 </div>
 
-                <div className="bg-surface-active p-3 rounded-xl border border-border flex flex-col items-center justify-center text-center">
-                  <span className="text-text-muted text-[10px] mb-1 flex items-center gap-1">
-                    <Tag size={10} /> بڕ
+                <div className="bg-surface-active p-3.5 rounded-xl border border-border flex flex-col items-center justify-center text-center">
+                  <span className="text-text-muted text-xs font-semibold mb-1.5 flex items-center gap-1">
+                    <Tag size={12} /> بڕ
                   </span>
-                  <div className="font-bold text-text-main text-sm font-mono">
-                    {Number(transaction.qty).toLocaleString()}{" "}
-                    <span className="text-primary text-[10px]">
+                  <div className="font-bold text-text-main text-base">
+                    <span className="font-mono">
+                      {Number(transaction.qty).toLocaleString()}
+                    </span>{" "}
+                    <span className="text-primary text-sm font-bold">
                       {transaction.unit}
                     </span>
                   </div>
                 </div>
 
-                <div className="col-span-2 bg-surface-active p-3 rounded-xl border border-border flex flex-col items-center justify-center text-center">
-                  <span className="text-text-muted text-[10px] mb-1 flex items-center gap-1">
-                    <Coins size={10} /> نرخی یەکە
+                <div className="col-span-2 bg-surface-active p-3.5 rounded-xl border border-border flex flex-col items-center justify-center text-center">
+                  <span className="text-text-muted text-xs font-semibold mb-1.5 flex items-center gap-1">
+                    <Coins size={12} /> نرخی یەکە
                   </span>
-                  <div className="font-bold text-text-main text-base font-mono">
+                  <div className="font-bold text-text-main text-lg font-mono">
                     {Number(unitPrice).toLocaleString()}{" "}
                     <span className="text-text-muted text-xs">IQD</span>
                   </div>

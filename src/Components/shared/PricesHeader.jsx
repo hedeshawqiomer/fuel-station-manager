@@ -3,9 +3,9 @@ import { Tag } from "lucide-react";
 
 export default function PricesHeader({ filter, setFilter, uniqueProducts }) {
   return (
-    <header className="flex items-center justify-between mb-8 border-b border-border pb-4">
-      <h1 className="text-2xl font-bold flex items-center gap-2 text-text-main">
-        <Tag className="text-primary" /> نرخەکانی ئەمڕۆ
+    <header className="flex items-center justify-between gap-3 mb-8 border-b border-border pb-4">
+      <h1 className="text-base sm:text-2xl font-bold flex items-center gap-2 text-text-main whitespace-nowrap">
+        <Tag className="text-primary shrink-0" /> نرخی ئەمڕۆ و بڕی بەردەست
       </h1>
       <div className="relative">
         <select

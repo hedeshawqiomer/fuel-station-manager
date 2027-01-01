@@ -61,10 +61,10 @@ export default function BusinessInfo() {
       // Update Redux globally
       dispatch(updateUserInfo(user));
 
-      toast.success("زانیارییەکان ڕاستەوخۆ لە کلاود نوێکرانەوە بە سەرکەوتوویی");
+      toast.success("زانیارییەکان بە سەرکەوتوویی نوێکرانەوە");
       setIsEditing(false);
     } catch {
-      toast.error("هەڵەیەک ڕوویدا لە نوێکردنەوە لە کلاود");
+      toast.error("هەڵەیەک ڕوویدا لە نوێکردنەوەی زانیارییەکان");
     } finally {
       setIsSubmitting(false);
     }

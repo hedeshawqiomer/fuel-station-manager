@@ -20,8 +20,8 @@ export default {
           dim: "hsla(var(--primary), 0.1)", // Using hsla for opacity with variable
         },
         border: {
-          DEFAULT: "hsl(var(--border))",
-          light: "hsl(var(--border-light))",
+          DEFAULT: "var(--border)",
+          light: "var(--border-light)",
         },
         text: {
           main: "hsl(var(--text-main))",
@@ -31,18 +31,16 @@ export default {
       },
       fontFamily: {
         sans: [
-          "Vazirmatn",
-          "Segoe UI",
-          "Tahoma",
-          "Geneva",
-          "Verdana",
+          "var(--font-nrt)",
+          "system-ui",
+          "-apple-system",
           "sans-serif",
         ],
         mono: ["Consolas", "Monaco", "Courier New", "monospace"],
       },
       boxShadow: {
-        neon: "0 0 15px rgba(182, 255, 0, 0.1)",
-        "neon-hover": "0 0 25px rgba(182, 255, 0, 0.3)",
+        neon: "0 1px 3px rgba(0, 0, 0, 0.12)",
+        "neon-hover": "0 4px 12px rgba(0, 0, 0, 0.18)",
       },
     },
   },
